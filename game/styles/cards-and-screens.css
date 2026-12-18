@@ -1,0 +1,28 @@
+/* The canvas itself and the hidden screen-reader help line. */
+
+#table {
+  display: block;
+  border-radius: 6px;
+  box-shadow: 0 10px 40px rgba(60, 30, 10, 0.45);
+  outline: 3px solid var(--brass);
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sr-help {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+body[data-ready='1'] #table {
+  box-shadow: none;
+  outline: none;
+  border-radius: 0;
+}
