@@ -1,26 +1,19 @@
-// The four suits: each told apart by colour AND shape, plus the counter wheel order.
+// Four suits with double-coded colour and shape plus the counter-wheel cycle.
 
 import { INK } from '../core/game-config.js';
 
 export const SUIT_IDS = ['sun', 'tide', 'spark', 'leaf'];
 
 export const SUITS = {
-  sun: { name: 'Sun', main: '#F4B41A', deep: '#B46900', pale: '#FFF0C2', verb: 'dries' },
-  tide: { name: 'Tide', main: '#2A9DF4', deep: '#0D5D9E', pale: '#DDF0FF', verb: 'douses' },
-  spark: { name: 'Spark', main: '#E64833', deep: '#9A1C12', pale: '#FFE1DA', verb: 'burns' },
-  leaf: { name: 'Leaf', main: '#22A65B', deep: '#0F6634', pale: '#DDF6E6', verb: 'shades' },
+  sun: { id: 'sun', name: 'Sun', main: '#E9AA1F', deep: '#8F5B08', verb: 'dries' },
+  tide: { id: 'tide', name: 'Tide', main: '#2491E4', deep: '#0E487D', verb: 'douses' },
+  spark: { id: 'spark', name: 'Spark', main: '#DC412C', deep: '#7F190D', verb: 'burns' },
+  leaf: { id: 'leaf', name: 'Leaf', main: '#219A56', deep: '#0E552D', verb: 'shades' },
 };
 
-// Sun dries Tide, Tide douses Spark, Spark burns Leaf, Leaf shades Sun.
 const PREY = { sun: 'tide', tide: 'spark', spark: 'leaf', leaf: 'sun' };
-
-export function beats(attacker, defender) {
-  return PREY[attacker] === defender;
-}
-
-export function hunterOf(suit) {
-  return SUIT_IDS.find((s) => PREY[s] === suit);
-}
+export const beats = (a, b) => PREY[a] === b;
+export const hunterOf = (s) => SUIT_IDS.find((k) => PREY[k] === s);
 
 function shapePath(ctx, suit, x, y, r) {
   ctx.beginPath();
@@ -48,7 +41,6 @@ function shapePath(ctx, suit, x, y, r) {
   ctx.closePath();
 }
 
-// Draws the suit's shape in its colour with an ink outline (or a flat fill colour).
 export function drawSuitShape(ctx, suit, x, y, r, opts = {}) {
   const s = SUITS[suit];
   ctx.save();

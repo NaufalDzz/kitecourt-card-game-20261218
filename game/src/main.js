@@ -1,12 +1,11 @@
-// KITECOURT entry: boots the canvas, routes input to actions, runs the clash
-// reveal animation and switches between title, table, victory and defeat.
+// KITECOURT entry: canvas boot, input routing, clash choreography and screens.
 
 import { makeRng, dailySeed, hashString } from './core/seeded-rng.js';
 import { bindInput, onAction, clearRegions } from './core/input-controls.js';
-import { createDuel, startRound, undo, peek, outcome } from './core/duel-state.js';
+import { createDuel, startRound, undo, gambit, outcome } from './core/duel-state.js';
 import {
-  loadCampaign, currentRival, campaignMods, duelSeed, recordVictory, chooseBoon, recordDefeat,
-  starsFor, campaignComplete, newCampaign,
+  loadCampaign, currentRival, campaignMods, duelSeed, recordVictory, chooseBoon,
+  recordDefeat, starsFor, campaignComplete, newCampaign,
 } from './core/campaign-progress.js';
 import { RIVALS } from './cards/coastal-rivals-roster.js';
 import { emptyMods } from './cards/campaign-boons.js';
@@ -15,6 +14,10 @@ import { bestPlay, hintText } from './rules/turn-plan-and-hint-preview.js';
 import { updateFlights, clearFlights } from './feel/cards-slide-flip-and-snap.js';
 import { playWithFlight, revealClash } from './feel/clash-reveal-choreography.js';
 import { markDealt, resetDeal } from './feel/dealt-hand-with-weight.js';
+import { startSpringBack, clearSprings } from './feel/drag-card-or-spring-back.js';
+import { isHitstopped, resetImpact } from './feel/impact-hitstop-and-screen-shake.js';
+import { spawnPop } from './feel/floating-damage-and-claim-popups.js';
+import { shouldCommitClash, clearClashGuard } from './feel/clash-commit-guard.js';
 import { unlockAudio, sfx, toggleMute } from './feel/table-audio-synth.js';
 import { setupCanvas } from './stage/canvas-and-paint-kit.js';
 import { loadArtAtlases } from './stage/painted-art-atlas.js';
@@ -33,7 +36,7 @@ const DIFFS = ['easy', 'normal', 'hard'];
 const app = {
   screen: 'title', overlay: null, duel: null, campaign: loadCampaign(), difficulty: 'normal',
   mode: 'campaign', selected: -1, hint: null, pops: [], muted: false, revealing: false,
-  codex: { suit: 'all', page: 0, gilded: false }, picked: -1, frozen: false, frozenT: 0,
+  codex: { suit: 'all', page: 0, gilded: false }, picked: -1, frozen: false, frozenT: 0, clashGuard: null,
 };
 
 function startDuel(mode) {
@@ -42,17 +45,19 @@ function startDuel(mode) {
   let seed = duelSeed(app.campaign);
   let mods = campaignMods(app.campaign);
   if (mode !== 'campaign') {
-    const daily = dailySeed();
-    seed = mode === 'daily' ? daily.seed : hashString(`quick-${Date.now()}`);
+    seed = mode === 'daily' ? dailySeed().seed : hashString(`quick-${Date.now()}`);
     rival = makeRng(seed).pick(RIVALS);
     mods = withCaptain(emptyMods(), app.campaign.captain);
+  } else if (campaignComplete(app.campaign)) {
+    app.campaign = newCampaign(app.campaign.seed + 1, app.campaign.captain);
   }
-  if (mode === 'campaign' && campaignComplete(app.campaign)) app.campaign = newCampaign(app.campaign.seed + 1, app.campaign.captain);
   const difficulty = mode === 'quick' ? app.difficulty : 'normal';
   app.duel = createDuel({ rival, mods, seed, mode, difficulty, captain: app.campaign.captain });
-  Object.assign(app, { screen: 'table', selected: -1, hint: null });
+  Object.assign(app, { screen: 'table', selected: -1, hint: null, clashGuard: null });
   resetDeal();
   clearFlights();
+  clearSprings();
+  resetImpact();
   markDealt(app.duel.you.hand, performance.now());
   sfx('deal');
 }
@@ -63,30 +68,34 @@ function nextRound() {
   if (end === 'victory') {
     if (duel.mode === 'campaign') recordVictory(app.campaign, duel, makeRng(duel.seed + 7));
     Object.assign(app, { picked: -1, stars: starsFor(duel), screen: 'victory' });
-    sfx('gong');
-    return;
+    return sfx('gong');
   }
   if (end === 'defeat') {
     if (duel.mode === 'campaign') recordDefeat(app.campaign);
     app.screen = 'defeat';
-    sfx('lose');
-    return;
+    return sfx('lose');
   }
   const had = new Set(duel.you.hand.map((c) => c.uid));
   startRound(duel);
   clearFlights();
   markDealt(duel.you.hand.filter((c) => !had.has(c.uid)), performance.now());
-  sfx('deal');
-}
-
-function selectCard(i) {
-  app.selected = app.selected === i ? -1 : i;
-  sfx('click');
+  return sfx('deal');
 }
 
 function confirmTable() {
-  if (app.duel.phase === 'plan') revealClash(app);
-  else if (!app.revealing) nextRound();
+  if (app.duel.phase === 'plan') {
+    if (shouldCommitClash(app, app.duel, performance.now())) revealClash(app);
+    else sfx('click');
+  } else if (!app.revealing) nextRound();
+}
+
+function triggerGambit(id) {
+  const lane = app.duel.lanes.findIndex((l) => l.you.length > 0);
+  const res = gambit(app.duel, id, lane >= 0 ? lane : 0);
+  if (!res) return sfx('click');
+  clearClashGuard(app);
+  spawnPop(app, { text: res.text, x: 484, y: 260, size: 28 }, performance.now());
+  return sfx(id === 'peek' ? 'flip' : 'bell');
 }
 
 function showHint() {
@@ -96,15 +105,19 @@ function showHint() {
 }
 
 const TABLE = {
-  card: selectCard,
+  card: (i) => { app.selected = app.selected === i ? -1 : i; sfx('click'); },
   lane: (i) => app.selected >= 0 && playWithFlight(app, app.selected, i),
   drop: (d) => playWithFlight(app, d.hand, d.lane),
+  'drag-cancel': (d) => startSpringBack(app.duel.you.hand[d.hand], d.x, d.y, 0, performance.now()),
   clash: confirmTable,
   confirm: confirmTable,
   hint: showHint,
-  undo: () => undo(app.duel) && sfx('slide'),
-  peek: () => peek(app.duel) && sfx('flip'),
-  back: () => (app.screen = 'title'),
+  undo: () => { clearClashGuard(app); return undo(app.duel) && sfx('slide'); },
+  peek: () => triggerGambit('peek'),
+  gambit: (id) => triggerGambit(id),
+  'gambit-gust': () => triggerGambit('gust'),
+  'gambit-reach': () => triggerGambit('reach'),
+  back: () => { app.screen = 'title'; },
 };
 
 function handle(action, data) {
@@ -136,41 +149,34 @@ function handleTitle(action, data) {
 }
 
 function handleVictory(action, data) {
-  const offer = app.campaign.offer;
   if (action === 'boon' || (action === 'card' && data < 3)) {
     app.picked = data;
-    sfx('click');
-    return;
+    return sfx('click');
   }
   if (action === 'back') app.screen = 'title';
-  if (action !== 'confirm' && action !== 'clash') return;
-  if (app.duel.mode === 'campaign' && offer) chooseBoon(app.campaign, Math.max(0, app.picked));
-  startDuel(app.duel.mode);
+  if (action !== 'confirm' && action !== 'clash') return null;
+  if (app.duel.mode === 'campaign' && app.campaign.offer) chooseBoon(app.campaign, Math.max(0, app.picked));
+  return startDuel(app.duel.mode);
 }
 
 function frame(t) {
   const now = app.frozen ? app.frozenT : t;
-  updateFlights(now);
+  if (app.frozen || !isHitstopped(now)) updateFlights(now);
   clearRegions();
   if (app.screen === 'title') drawTitleScreen(ctx, app, now);
   else if (app.screen === 'table') drawTableScreen(ctx, app, now);
-  else if (app.screen === 'victory') {
-    drawVictoryScreen(ctx, app.duel, app.duel.mode === 'campaign' ? app.campaign : null, app.stars, now, app.picked);
-  } else drawDefeatScreen(ctx, app.duel, now);
+  else if (app.screen === 'victory') drawVictoryScreen(ctx, app.duel, app.duel.mode === 'campaign' ? app.campaign : null, app.stars, now, app.picked);
+  else drawDefeatScreen(ctx, app.duel, now);
   if (app.overlay === 'codex') drawCodex(ctx, app.codex);
   if (app.overlay === 'rules') drawRules(ctx);
   if (!app.frozen) requestAnimationFrame(frame);
 }
 
-// A small read-only hook for automated play-tests.
 window.__kc = {
   app,
   debugState: () => ({
-    screen: app.screen,
-    playerLife: app.duel?.you.life,
-    rivalLife: app.duel?.foe.life,
-    rival: app.duel?.rival.name,
-    hand: app.duel?.you.hand.map((c) => `${c.value} ${c.suit}`),
+    screen: app.screen, playerLife: app.duel?.you.life, rivalLife: app.duel?.foe.life,
+    rival: app.duel?.rival.name, hand: app.duel?.you.hand.map((c) => `${c.value} ${c.suit}`),
     lanes: app.duel?.lanes.map((l) => ({ you: l.you.length, foe: l.foe.length })),
     offer: app.campaign.offer?.map((b) => b.name),
   }),
@@ -179,12 +185,10 @@ window.__kc = {
 bindInput(canvas);
 onAction(handle);
 loadArtAtlases().then(() => {
-  if (!params.get('shot')) {
-    requestAnimationFrame(frame);
-    return;
-  }
+  if (!params.get('shot')) return requestAnimationFrame(frame);
   stageShot(app, params.get('shot'), Number(params.get('seed') || 1));
   app.frozen = true;
   frame(app.frozenT);
   document.body.dataset.ready = '1';
+  return null;
 });

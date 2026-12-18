@@ -1,4 +1,4 @@
-// KITECOURT table audio: tiny procedural Web Audio synth. Never throws.
+// KITECOURT table audio: tiny procedural Web Audio synth.
 
 let ac = null;
 let master = null;
@@ -12,19 +12,13 @@ export function unlockAudio() {
     if (!ac) {
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return;
-      const ctx = new AC();
-      master = ctx.createGain();
+      ac = new AC();
+      master = ac.createGain();
       master.gain.value = muted ? 0 : VOL;
-      master.connect(ctx.destination);
-      ac = ctx;
+      master.connect(ac.destination);
     }
-    if (ac.state === 'suspended') {
-      const p = ac.resume();
-      if (p && p.catch) p.catch(() => {});
-    }
-  } catch (e) {
-    ac = null;
-  }
+    if (ac.state === 'suspended') ac.resume()?.catch(() => {});
+  } catch { ac = null; }
 }
 
 function env(g, t, vol, dur) {
@@ -53,7 +47,7 @@ function noise(dur, vol, kind, freq, delay = 0, sweep = 0) {
     noiseBuf = ac.createBuffer(1, n, ac.sampleRate);
     const data = noiseBuf.getChannelData(0);
     let seed = 1234567;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n; i += 1) {
       seed = (seed * 16807) % 2147483647;
       data[i] = (seed / 2147483647) * 2 - 1;
     }
@@ -77,34 +71,14 @@ function noise(dur, vol, kind, freq, delay = 0, sweep = 0) {
 
 const SOUNDS = {
   slide: () => noise(0.2, 0.5, 'bandpass', 900, 0, 2600),
-  snap: () => {
-    noise(0.04, 0.8, 'highpass', 2500);
-    tone(820, 0.06, 'triangle', 0.5, 0, 420);
-  },
-  bell: () => {
-    tone(660, 1.4, 'sine', 0.5);
-    tone(1584, 0.9, 'sine', 0.22);
-    tone(2574, 0.5, 'sine', 0.12);
-  },
-  flip: () => {
-    noise(0.07, 0.5, 'bandpass', 2200, 0, 4200);
-    tone(1100, 0.06, 'triangle', 0.18, 0, 1700);
-  },
-  gong: () => {
-    tone(98, 2.6, 'sine', 0.7);
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 1.1, 'triangle', 0.22, 0.12 + i * 0.09));
-  },
-  lose: () => {
-    [392, 330, 262, 196].forEach((f, i) => {
-      tone(f, 0.32, 'triangle', 0.4, i * 0.22, f * 0.94);
-    });
-  },
+  snap: () => { noise(0.04, 0.8, 'highpass', 2500); tone(820, 0.06, 'triangle', 0.5, 0, 420); },
+  bell: () => { tone(660, 1.4, 'sine', 0.5); tone(1584, 0.9, 'sine', 0.22); tone(2574, 0.5, 'sine', 0.12); },
+  flip: () => { noise(0.07, 0.5, 'bandpass', 2200, 0, 4200); tone(1100, 0.06, 'triangle', 0.18, 0, 1700); },
+  gong: () => { tone(98, 2.6, 'sine', 0.7); [523, 659, 784, 1046].forEach((f, i) => tone(f, 1.1, 'triangle', 0.22, 0.12 + i * 0.09)); },
+  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.32, 'triangle', 0.4, i * 0.22, f * 0.94)),
   click: () => tone(1800, 0.03, 'square', 0.12),
   deal: () => noise(0.03, 0.45, 'highpass', 3800),
-  hit: () => {
-    tone(150, 0.22, 'sine', 0.9, 0, 48);
-    noise(0.06, 0.5, 'lowpass', 600);
-  },
+  hit: () => { tone(150, 0.22, 'sine', 0.9, 0, 48); noise(0.06, 0.5, 'lowpass', 600); },
 };
 
 export function sfx(name) {
@@ -113,25 +87,13 @@ export function sfx(name) {
     if (!ac) unlockAudio();
     if (!ac || !master || ac.state === 'closed') return;
     if (ac.state === 'running') queued = 0;
-    else {
-      unlockAudio();
-      queued += 1;
-      if (queued > 16) return;
-    }
-    if (SOUNDS[name]) SOUNDS[name]();
-  } catch (e) {
-    // ignore
-  }
+    else { unlockAudio(); queued += 1; if (queued > 16) return; }
+    SOUNDS[name]?.();
+  } catch { /* ignore */ }
 }
 
 export function toggleMute() {
   muted = !muted;
-  try {
-    if (ac && master) {
-      master.gain.setTargetAtTime(muted ? 0 : VOL, ac.currentTime, 0.02);
-    }
-  } catch (e) {
-    // ignore
-  }
+  try { if (ac && master) master.gain.setTargetAtTime(muted ? 0 : VOL, ac.currentTime, 0.02); } catch { /* ignore */ }
   return muted;
 }

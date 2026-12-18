@@ -1,96 +1,56 @@
-// 288-card catalog (72 per suit, 16 motifs), 12 abilities, 576 Gilded forms and decks.
+// 720-card catalog (180 per suit, 16 motifs), 12 abilities, 1,440 Gilded forms.
 
 import { SUIT_IDS } from './suit-colour-and-shape.js';
 import { ARCHETYPES } from './sky-captains-and-archetypes.js';
 
 export const ABILITIES = [
-  { id: 'peek', name: 'Peek', text: 'Reveals veiled kites' },
-  { id: 'swap', name: 'Swap', text: '+2 vs a higher kite' },
-  { id: 'draw', name: 'Draw', text: 'Draw 1 next round' },
-  { id: 'guard', name: 'Guard', text: 'Lost lane -3 damage' },
-  { id: 'gust', name: 'Gust', text: 'Allies here +1' },
-  { id: 'anchor', name: 'Anchor', text: 'Wins ties here' },
-  { id: 'snip', name: 'Snip', text: 'Rival best here -2' },
-  { id: 'tailwind', name: 'Tailwind', text: 'Other lanes +1' },
-  { id: 'echo', name: 'Echo', text: '+half your best ally' },
-  { id: 'mend', name: 'Mend', text: 'Heal 2 life' },
-  { id: 'feint', name: 'Feint', text: '+3 vs more kites' },
-  { id: 'gild', name: 'Gild', text: 'Claims reach +2' },
-];
+  ['peek', 'Peek', 'Reveals veiled kites'], ['swap', 'Swap', '+2 vs a higher kite'],
+  ['draw', 'Draw', 'Draw 1 next round'], ['guard', 'Guard', 'Lost lane -3 damage'],
+  ['gust', 'Gust', 'Allies here +1'], ['anchor', 'Anchor', 'Wins ties here'],
+  ['snip', 'Snip', 'Rival best here -2'], ['tailwind', 'Tailwind', 'Other lanes +1'],
+  ['echo', 'Echo', '+half your best ally'], ['mend', 'Mend', 'Heal 2 life'],
+  ['feint', 'Feint', '+3 vs more kites'], ['gild', 'Gild', 'Claims reach +2'],
+].map(([id, name, text]) => ({ id, name, text }));
 
 const ADJECTIVES = {
-  sun: ['Dawn', 'Brass', 'Noon', 'Amber', 'Marigold'],
-  tide: ['Harbor', 'Brine', 'Pearl', 'Lagoon', 'Mist'],
-  spark: ['Ember', 'Cinder', 'Flare', 'Lantern', 'Comet'],
-  leaf: ['Willow', 'Fern', 'Moss', 'Bamboo', 'Juniper'],
+  sun: ['Dawn', 'Brass', 'Noon', 'Amber', 'Marigold', 'Gilt', 'Solstice', 'Ochre', 'Saffron', 'Radiant', 'Citrine', 'Zenith'],
+  tide: ['Harbor', 'Brine', 'Pearl', 'Lagoon', 'Mist', 'Shoal', 'Coral', 'Fjord', 'Pelagic', 'Surge', 'Estuary', 'Azure'],
+  spark: ['Ember', 'Cinder', 'Flare', 'Lantern', 'Comet', 'Pyre', 'Ash', 'Brazier', 'Kindle', 'Singe', 'Hearth', 'Crimson'],
+  leaf: ['Willow', 'Fern', 'Moss', 'Bamboo', 'Juniper', 'Cedar', 'Clover', 'Canopy', 'Briar', 'Sage', 'Lichen', 'Verdant'],
 };
 
-export const PER_SUIT = 72;
+export const PER_SUIT = 180;
+export const costFor = (v) => Math.max(1, Math.min(5, Math.ceil(v / 2)));
 
-export function costFor(value) {
-  return Math.max(1, Math.min(5, Math.ceil(value / 2)));
-}
+export const CATALOG = SUIT_IDS.flatMap((suit, si) =>
+  Array.from({ length: PER_SUIT }, (_, k) => {
+    const value = (k % 9) + 1;
+    const motif = k % ARCHETYPES.length;
+    return {
+      id: `${suit}-${k}`, suit, value, cost: costFor(value),
+      ability: ABILITIES[(k * 5 + si * 3) % ABILITIES.length].id,
+      motif, name: `${ADJECTIVES[suit][Math.floor(k / ARCHETYPES.length)]} ${ARCHETYPES[motif]}`, gilded: false,
+    };
+  }),
+);
 
-function buildCatalog() {
-  const cards = [];
-  SUIT_IDS.forEach((suit, si) => {
-    for (let k = 0; k < PER_SUIT; k += 1) {
-      const value = (k % 9) + 1;
-      const motif = k % ARCHETYPES.length;
-      cards.push({
-        id: `${suit}-${k}`,
-        suit,
-        value,
-        cost: costFor(value),
-        ability: ABILITIES[(k * 5 + si * 3) % ABILITIES.length].id,
-        motif,
-        name: `${ADJECTIVES[suit][Math.floor(k / ARCHETYPES.length)]} ${ARCHETYPES[motif]}`,
-        gilded: false,
-      });
-    }
-  });
-  return cards;
-}
-
-export const CATALOG = buildCatalog();
-
-export function abilityOf(card) {
-  return ABILITIES.find((a) => a.id === card.ability);
-}
-
-// A Gilded form plays at +1 power and wears a gold frame.
-export function gild(card) {
-  return { ...card, id: `${card.id}-g`, gilded: true, name: `Gilded ${card.name.split(' ').slice(1).join(' ')}` };
-}
-
-export function cardPower(card) {
-  return card.value + (card.gilded ? 1 : 0);
-}
-
+export const abilityOf = (card) => ABILITIES.find((a) => a.id === card.ability);
+export const gild = (card) => ({ ...card, id: `${card.id}-g`, gilded: true, name: `Gilded ${card.name}` });
+export const cardPower = (card) => card.value + (card.gilded ? 1 : 0);
 export const FULL_CODEX = CATALOG.concat(CATALOG.map(gild));
 
 let uidCounter = 0;
+export const instance = (card) => ({ ...card, uid: (uidCounter += 1) });
 
-export function instance(card) {
-  uidCounter += 1;
-  return { ...card, uid: uidCounter };
-}
-
-// A deck leans toward its favoured suits but always holds every suit.
 export function buildDeck(rng, favour = [], size = 18, gildCount = 0) {
-  const weighted = [];
-  for (const card of CATALOG) {
-    const weight = favour.includes(card.suit) ? 3 : 1;
-    for (let i = 0; i < weight; i += 1) weighted.push(card);
-  }
+  const pool = CATALOG.flatMap((c) => (favour.includes(c.suit) ? [c, c, c] : [c]));
   const chosen = [];
   const seen = new Set();
   while (chosen.length < size) {
-    const card = rng.pick(weighted);
-    if (seen.has(card.id)) continue;
-    seen.add(card.id);
-    chosen.push(card);
+    const c = rng.pick(pool);
+    if (seen.has(c.id)) continue;
+    seen.add(c.id);
+    chosen.push(c);
   }
-  const deck = chosen.map((c, i) => instance(i < gildCount ? gild(c) : c));
-  return rng.shuffle(deck);
+  return rng.shuffle(chosen.map((c, i) => instance(i < gildCount ? gild(c) : c)));
 }

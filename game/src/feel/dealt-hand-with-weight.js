@@ -5,13 +5,12 @@ import { ease } from './cards-slide-flip-and-snap.js';
 
 const DECK_POS = { x: 1000, y: 690 };
 const dealtAt = new Map();
-let lastDrag = { x: 0, y: 0, tilt: 0 };
+const lastDrag = { x: 0, y: 0, tilt: 0 };
 
 export function handLayout(count, selected = -1, hovered = -1) {
   const area = LAYOUT.hand;
   const gap = Math.min(HAND_CARD.w + 6, (area.w - HAND_CARD.w) / Math.max(1, count - 1));
-  const width = gap * (count - 1) + HAND_CARD.w;
-  const left = area.x + (area.w - width) / 2;
+  const left = area.x + (area.w - (gap * (count - 1) + HAND_CARD.w)) / 2;
   const out = [];
   for (let i = 0; i < count; i += 1) {
     const off = count > 1 ? i / (count - 1) - 0.5 : 0;
@@ -23,22 +22,14 @@ export function handLayout(count, selected = -1, hovered = -1) {
   return out;
 }
 
-export function markDealt(cards, now, stagger = 90) {
-  cards.forEach((card, i) => dealtAt.set(card.uid, now + i * stagger));
-}
-
-export function resetDeal() {
-  dealtAt.clear();
-}
+export const markDealt = (cards, now, stagger = 90) => cards.forEach((c, i) => dealtAt.set(c.uid, now + i * stagger));
+export const resetDeal = () => dealtAt.clear();
 
 export function dealPose(card, target, now) {
   const start = dealtAt.get(card.uid);
   if (start === undefined) return target;
   const p = (now - start) / 460;
-  if (p >= 1) {
-    dealtAt.delete(card.uid);
-    return target;
-  }
+  if (p >= 1) { dealtAt.delete(card.uid); return target; }
   if (p <= 0) return { ...DECK_POS, rot: 0.4, hidden: true };
   const k = ease.outBack(p);
   return {
@@ -51,17 +42,10 @@ export function dealPose(card, target, now) {
 }
 
 export function dragPose(pointer) {
-  const dx = pointer.x - lastDrag.x;
-  lastDrag.tilt = lastDrag.tilt * 0.8 + Math.max(-0.35, Math.min(0.35, dx * 0.02)) * 0.2;
+  lastDrag.tilt = lastDrag.tilt * 0.8 + Math.max(-0.35, Math.min(0.35, (pointer.x - lastDrag.x) * 0.02)) * 0.2;
   lastDrag.x = pointer.x;
   lastDrag.y = pointer.y;
-  return {
-    x: pointer.x - HAND_CARD.w / 2,
-    y: pointer.y - HAND_CARD.h * 0.4,
-    rot: lastDrag.tilt,
-    scale: 1.06,
-    shadow: true,
-  };
+  return { x: pointer.x - HAND_CARD.w / 2, y: pointer.y - HAND_CARD.h * 0.4, rot: lastDrag.tilt, scale: 1.06, shadow: true };
 }
 
 export function handIndexAt(count, x, y, selected) {

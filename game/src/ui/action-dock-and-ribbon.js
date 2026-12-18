@@ -1,5 +1,4 @@
-// The table's brass furniture: the single hook banner, the tactile action dock
-// (deck, discard, CLASH!, hint, undo, peek, codex) and the bottom scale ribbon.
+// The table's brass furniture: hook banner, action dock and bottom scale ribbon.
 
 import { LAYOUT, IVORY, BRASS_LIGHT } from '../core/game-config.js';
 import { addRegion } from '../core/input-controls.js';
@@ -8,6 +7,7 @@ import { RIVALS } from '../cards/coastal-rivals-roster.js';
 import { BOONS } from '../cards/campaign-boons.js';
 import { WINDS } from '../cards/lane-wind-conditions.js';
 import { CAPTAINS } from '../cards/sky-captains-and-archetypes.js';
+import { FEATS } from '../core/campaign-progress.js';
 import { COMBO_INFO } from '../rules/multi-way-card-combos.js';
 import { walnutPanel, label, fitLabel, rr } from '../stage/canvas-and-paint-kit.js';
 import { drawButton } from '../stage/tactile-buttons.js';
@@ -15,17 +15,12 @@ import { drawCardBack } from '../stage/card-back-and-badges.js';
 
 export const HOOK = 'BEAT A RIVAL\u2019S SUIT ON THE WHEEL TO FLIP & CLAIM THEIR KITE \u2014 IT CROSSES THE RIDGE & FIGHTS FOR YOU!';
 
-// Every count on the ribbon is read from the live data tables.
 export function scaleLine() {
-  const parts = [
-    `${CATALOG.length} CARDS (${FULL_CODEX.length} GILDED)`,
-    `${COMBO_INFO.length} COMBOS`,
-    `${RIVALS.length} ADAPTIVE RIVALS`,
-    `${BOONS.length} BOONS`,
-    `${WINDS.length} WINDS`,
-    `${CAPTAINS.length} CAPTAINS`,
-  ];
-  return parts.join('  \u00B7  ');
+  return [
+    `${CATALOG.length} CARDS (${FULL_CODEX.length.toLocaleString('en-US')} GILDED)`,
+    `${COMBO_INFO.length} COMBOS`, `${RIVALS.length} ADAPTIVE RIVALS`, `${BOONS.length} BOONS`,
+    `${WINDS.length} WINDS`, `${FEATS.length} FEATS`, `${CAPTAINS.length} CAPTAINS`,
+  ].join('  \u00B7  ');
 }
 
 export function drawBanner(ctx) {
@@ -52,11 +47,7 @@ export function drawScaleRibbon(ctx) {
   fitLabel(ctx, scaleLine(), r.x + r.w / 2, r.y + r.h / 2 + 1, 13, BRASS_LIGHT, r.w - 40);
 }
 
-const SMALL = [
-  ['HINT', 'hint', 'H', 'teal'],
-  ['UNDO', 'undo', 'Z', 'cream'],
-  ['PEEK', 'peek', 'P', 'plum'],
-];
+const SMALL = [['HINT', 'hint', 'H', 'teal'], ['UNDO', 'undo', 'Z', 'cream'], ['PEEK', 'peek', 'P', 'plum']];
 
 export function drawActions(ctx, duel, view) {
   const a = LAYOUT.actions;
@@ -69,17 +60,17 @@ export function drawActions(ctx, duel, view) {
   }
   const plan = duel.phase === 'plan';
   const clash = { x: a.x + 10, y: a.y + 72, w: a.w - 20, h: 56 };
-  drawButton(ctx, clash, plan || view.revealing ? 'CLASH!' : 'NEXT ROUND', { face: 'gold', size: 30, key: plan ? '\u2423' : '\u21B5' });
+  const text = view.guardActive ? 'CONFIRM CLASH?' : (plan || view.revealing ? 'CLASH!' : 'NEXT ROUND');
+  drawButton(ctx, clash, text, { face: view.guardActive ? 'ember' : 'gold', size: view.guardActive ? 22 : 30, key: plan ? '\u2423' : '\u21B5' });
   addRegion(clash, plan ? 'clash' : 'confirm');
-  SMALL.forEach(([text, action, key, tone], i) => {
+  SMALL.forEach(([t, act, key, tone], i) => {
     const r = { x: a.x + 10 + i * 95, y: a.y + 136, w: 89, h: 34 };
-    drawButton(ctx, r, text, { face: tone, size: 14, key });
-    addRegion(r, action);
+    drawButton(ctx, r, t, { face: tone, size: 14, key });
+    addRegion(r, act);
   });
-  const foot = [['CODEX C', 'codex'], ['RULES R', 'rules'], [view.muted ? 'SOUND OFF' : 'SOUND M', 'mute']];
-  foot.forEach(([text, action], i) => {
+  [['CODEX C', 'codex'], ['RULES R', 'rules'], [view.muted ? 'SOUND OFF' : 'SOUND M', 'mute']].forEach(([t, act], i) => {
     const r = { x: a.x + 10 + i * 95, y: a.y + 178, w: 89, h: 26 };
-    drawButton(ctx, r, text, { size: 11, face: 'walnut' });
-    addRegion(r, action);
+    drawButton(ctx, r, t, { size: 11, face: 'walnut' });
+    addRegion(r, act);
   });
 }

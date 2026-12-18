@@ -1,5 +1,4 @@
-// The Jewel Counter Wheel medallion: four suit jewels on a brass ring, gilded
-// arrows naming who beats whom, and a centre gem promising "+2 & FLIP!".
+// The Jewel Counter Wheel medallion: four suit jewels, arrows and "+2 & FLIP!".
 
 import { INK, BRASS_LIGHT, font } from '../core/game-config.js';
 import { SUITS } from '../cards/suit-colour-and-shape.js';
@@ -7,24 +6,6 @@ import { drawSuitBadge } from './card-back-and-badges.js';
 import { outlined } from './canvas-and-paint-kit.js';
 
 const ORDER = ['sun', 'tide', 'spark', 'leaf'];
-
-function ring(ctx, cx, cy, R) {
-  const g = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.1, cx, cy, R * 1.1);
-  g.addColorStop(0, '#5B3A1E');
-  g.addColorStop(1, '#24130A');
-  ctx.beginPath();
-  ctx.arc(cx, cy, R, 0, Math.PI * 2);
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = '#E9BE62';
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(cx, cy, R * 0.82, 0, Math.PI * 2);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = 'rgba(246,217,138,0.45)';
-  ctx.stroke();
-}
 
 function arrow(ctx, cx, cy, R, a0, a1, verb) {
   ctx.strokeStyle = '#F6D98A';
@@ -43,22 +24,27 @@ function arrow(ctx, cx, cy, R, a0, a1, verb) {
   ctx.closePath();
   ctx.fill();
   const mid = (a0 + a1) / 2;
-  const lx = cx + Math.cos(mid) * (R + 20);
-  const ly = cy + Math.sin(mid) * (R + 14);
   ctx.font = font(12);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = BRASS_LIGHT;
-  ctx.fillText(verb, lx, ly);
+  ctx.fillText(verb, cx + Math.cos(mid) * (R + 20), cy + Math.sin(mid) * (R + 14));
 }
 
-// focus: a suit to light up (e.g. the suit your raised card counters with).
 export function drawCounterWheel(ctx, cx, cy, R, focus = null) {
-  ring(ctx, cx, cy, R);
+  const g = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.1, cx, cy, R * 1.1);
+  g.addColorStop(0, '#5B3A1E');
+  g.addColorStop(1, '#24130A');
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#E9BE62';
+  ctx.stroke();
   ORDER.forEach((suit, i) => {
     const a0 = (i / 4) * Math.PI * 2 - Math.PI / 2;
-    const a1 = a0 + Math.PI / 2;
-    arrow(ctx, cx, cy, R * 0.98, a0 + 0.42, a1 - 0.42, SUITS[suit].verb);
+    arrow(ctx, cx, cy, R * 0.98, a0 + 0.42, a0 + Math.PI / 2 - 0.42, SUITS[suit].verb);
   });
   ORDER.forEach((suit, i) => {
     const a = (i / 4) * Math.PI * 2 - Math.PI / 2;

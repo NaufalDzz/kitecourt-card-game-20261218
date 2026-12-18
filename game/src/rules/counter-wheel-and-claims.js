@@ -1,49 +1,37 @@
-// The counter wheel in play: beating the facing card's suit adds power, and a
-// strong enough counter flips the rival card and claims it onto your side.
+// The counter wheel in play: beating the facing suit adds power and claims it.
 
 import { COUNTER_BONUS } from '../core/game-config.js';
 import { beats } from '../cards/suit-colour-and-shape.js';
 import { cardPower } from '../cards/card-catalog.js';
 
-function counterAmount(card, wind, mods) {
-  const boon = mods ? mods.counterBonus[card.suit] : 0;
-  return COUNTER_BONUS + boon + (wind.counterDelta || 0);
-}
+const counterAmt = (c, w, m) => COUNTER_BONUS + (m ? m.counterBonus[c.suit] : 0) + (w.counterDelta || 0);
 
-// Returns, per slot, who countered whom and which rival cards get claimed.
-export function resolveCounters(lane, wind, mods, foeMods = null) {
+export function resolveCounters(lane, wind, mods, foeMods = null, reachBonus = 0) {
   const counters = [];
   const claims = [];
   const claimedUids = new Set();
-  lane.you.forEach((card, slot) => {
-    const facing = lane.foe[slot];
-    if (!facing || !beats(card.suit, facing.suit)) return;
-    const amount = counterAmount(card, wind, mods);
-    counters.push({ side: 'you', slot, uid: card.uid, target: facing.uid, amount });
-    const reach = cardPower(card) + amount + (card.ability === 'gild' ? 2 : 0);
-    if (!wind.noClaim && reach >= cardPower(facing)) {
-      claims.push({ slot, by: card.uid, card: facing });
-      claimedUids.add(facing.uid);
+  lane.you.forEach((c, slot) => {
+    const f = lane.foe[slot];
+    if (!f || !beats(c.suit, f.suit)) return;
+    const amount = counterAmt(c, wind, mods);
+    counters.push({ side: 'you', slot, uid: c.uid, target: f.uid, amount });
+    if (!wind.noClaim && cardPower(c) + amount + reachBonus + (c.ability === 'gild' ? 2 : 0) >= cardPower(f)) {
+      claims.push({ slot, by: c.uid, card: f });
+      claimedUids.add(f.uid);
     }
   });
-  lane.foe.forEach((card, slot) => {
-    const facing = lane.you[slot];
-    if (claimedUids.has(card.uid) || !facing || !beats(card.suit, facing.suit)) return;
-    const amount = counterAmount(card, wind, foeMods);
-    counters.push({ side: 'foe', slot, uid: card.uid, target: facing.uid, amount });
+  lane.foe.forEach((c, slot) => {
+    const f = lane.you[slot];
+    if (claimedUids.has(c.uid) || !f || !beats(c.suit, f.suit)) return;
+    counters.push({ side: 'foe', slot, uid: c.uid, target: f.uid, amount: counterAmt(c, wind, foeMods) });
   });
   return { counters, claims, claimedUids };
 }
 
-// Quick check used by hints and hand badges: would this card counter the slot it lands in?
-export function wouldCounter(card, lane, slot) {
-  const facing = lane.foe[slot];
-  return Boolean(facing && beats(card.suit, facing.suit));
-}
+export const wouldCounter = (card, lane, slot) => Boolean(lane.foe[slot] && beats(card.suit, lane.foe[slot].suit));
 
-export function wouldClaim(card, lane, slot, wind, mods) {
-  const facing = lane.foe[slot];
-  if (!facing || facing.veiled || wind.noClaim || !beats(card.suit, facing.suit)) return false;
-  const reach = cardPower(card) + counterAmount(card, wind, mods) + (card.ability === 'gild' ? 2 : 0);
-  return reach >= cardPower(facing);
+export function wouldClaim(card, lane, slot, wind, mods, reachBonus = 0) {
+  const f = lane.foe[slot];
+  if (!f || f.veiled || wind.noClaim || !beats(card.suit, f.suit)) return false;
+  return cardPower(card) + counterAmt(card, wind, mods) + reachBonus + (card.ability === 'gild' ? 2 : 0) >= cardPower(f);
 }

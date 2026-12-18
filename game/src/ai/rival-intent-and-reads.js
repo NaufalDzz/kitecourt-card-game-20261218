@@ -8,38 +8,23 @@ export function computeRead(lastSuitCounts) {
   let count = 0;
   for (const suit of SUIT_IDS) {
     const n = lastSuitCounts ? lastSuitCounts[suit] || 0 : 0;
-    if (n > count) {
-      top = suit;
-      count = n;
-    }
+    if (n > count) { top = suit; count = n; }
   }
   if (!top || count < 2) return { suit: null, bring: null, count, text: 'Reading your opening...' };
   const bring = hunterOf(top);
-  return {
-    suit: top,
-    bring,
-    count,
-    text: `${count}x ${SUITS[top].name} last round, brings ${SUITS[bring].name}`,
-  };
+  return { suit: top, bring, count, text: `${count}x ${SUITS[top].name} last round, brings ${SUITS[bring].name}` };
 }
 
 export function heaviestLane(lanes) {
   let best = 0;
-  let size = -1;
-  lanes.forEach((lane, i) => {
-    if (lane.foe.length > size) {
-      best = i;
-      size = lane.foe.length;
-    }
-  });
+  lanes.forEach((l, i) => { if (l.foe.length > lanes[best].foe.length) best = i; });
   return best;
 }
 
 export function intentText(duel) {
-  const total = duel.lanes.reduce((n, lane) => n + lane.foe.length, 0);
+  const total = duel.lanes.reduce((n, l) => n + l.foe.length, 0);
   const name = duel.rival.name.split(' ').slice(-1)[0];
-  const heavy = LANE_NAMES[heaviestLane(duel.lanes)];
-  return `${name} commits ${total} kite${total === 1 ? '' : 's'}, heaviest at ${heavy}`;
+  return `${name} commits ${total} kite${total === 1 ? '' : 's'}, heaviest at ${LANE_NAMES[heaviestLane(duel.lanes)]}`;
 }
 
 export function suitCounts(cards) {
@@ -57,12 +42,12 @@ export function turningPointTip(duel) {
 export function swingOf(duel, result) {
   const swing = { diff: result.toYou - result.toFoe, taken: result.toYou, round: duel.round, lane: null };
   let gap = 0;
-  result.lanes.forEach((lane, i) => {
-    const g = lane.foePower - lane.youPower;
-    if (lane.winner !== 'foe' || g <= gap || !lane.foeRows.length) return;
+  result.lanes.forEach((l, i) => {
+    const g = l.foePower - l.youPower;
+    if (l.winner !== 'foe' || g <= gap || !l.foeRows.length) return;
     gap = g;
-    const top = lane.foeRows.reduce((a, b) => (b.power > a.power ? b : a)).card;
-    Object.assign(swing, { lane: i, gap: g, foePower: lane.foePower, youPower: lane.youPower, foeCard: top, youCard: lane.youCards[0] || null });
+    const top = l.foeRows.reduce((a, b) => (b.power > a.power ? b : a)).card;
+    Object.assign(swing, { lane: i, gap: g, foePower: l.foePower, youPower: l.youPower, foeCard: top, youCard: l.youCards[0] || null });
   });
   return swing;
 }

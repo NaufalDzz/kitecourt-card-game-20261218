@@ -10,14 +10,7 @@ export const ease = {
 };
 
 export function launchFlight(spec, now) {
-  const flight = {
-    duration: 420,
-    arc: 70,
-    delay: 0,
-    flip: false,
-    ...spec,
-    start: now + (spec.delay || 0),
-  };
+  const flight = { duration: 420, arc: 70, delay: 0, flip: false, ...spec, start: now + (spec.delay || 0) };
   flights.push(flight);
   return flight;
 }
@@ -34,10 +27,7 @@ function heldPose(f, p) {
     x: f.from.x + (f.to.x - f.from.x) * k,
     y: f.from.y + (f.to.y - f.from.y) * k - Math.sin(Math.PI * k) * f.arc,
     rot: Math.sin(Math.PI * k) * 0.12,
-    scaleX: 1,
-    back: false,
-    scale: 1 + Math.sin(Math.PI * k) * 0.15,
-    p,
+    scaleX: 1, back: false, scale: 1 + Math.sin(Math.PI * k) * 0.15, p,
   };
 }
 
@@ -46,17 +36,10 @@ export function poseAt(f, rawP) {
   if (f.hold) return heldPose(f, p);
   const k = ease.inOut(p);
   const x = f.from.x + (f.to.x - f.from.x) * k;
-  const lift = Math.sin(Math.PI * k) * f.arc;
-  const y = f.from.y + (f.to.y - f.from.y) * k - lift;
+  const y = f.from.y + (f.to.y - f.from.y) * k - Math.sin(Math.PI * k) * f.arc;
   const rot = (f.from.rot || 0) + ((f.to.rot || 0) - (f.from.rot || 0)) * k + Math.sin(Math.PI * k) * 0.12;
-  let scaleX = 1;
-  let back = false;
-  if (f.flip) {
-    const c = Math.cos(Math.PI * k);
-    scaleX = Math.max(0.04, Math.abs(c));
-    back = c > 0;
-  }
-  return { x, y, rot, scaleX, back, scale: 1 + Math.sin(Math.PI * k) * (f.grow || 0.12), p };
+  const c = f.flip ? Math.cos(Math.PI * k) : -1;
+  return { x, y, rot, scaleX: f.flip ? Math.max(0.04, Math.abs(c)) : 1, back: f.flip && c > 0, scale: 1 + Math.sin(Math.PI * k) * (f.grow || 0.12), p };
 }
 
 export function updateFlights(now) {
@@ -65,14 +48,12 @@ export function updateFlights(now) {
     if (now - f.start >= f.duration) {
       flights.splice(i, 1);
       if (f.card) landings.set(f.card.uid, now);
-      if (f.onLand) f.onLand(f);
+      f.onLand?.(f);
     }
   }
 }
 
-export function activeFlights(now) {
-  return flights.filter((f) => now >= f.start).map((f) => ({ f, pose: poseAt(f, (now - f.start) / f.duration) }));
-}
+export const activeFlights = (now) => flights.filter((f) => now >= f.start).map((f) => ({ f, pose: poseAt(f, (now - f.start) / f.duration) }));
 
 export function clearFlights() {
   flights.length = 0;
@@ -83,10 +64,7 @@ export function snapOffset(uid, now) {
   const at = landings.get(uid);
   if (at === undefined) return 0;
   const t = (now - at) / 360;
-  if (t >= 1) {
-    landings.delete(uid);
-    return 0;
-  }
+  if (t >= 1) { landings.delete(uid); return 0; }
   return Math.sin(t * Math.PI * 3) * 9 * (1 - t);
 }
 

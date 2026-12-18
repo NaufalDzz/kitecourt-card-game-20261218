@@ -39,7 +39,6 @@ function drawHouse(ctx, x, base, w, h, rng, tone) {
       ctx.fillRect(wx, wy, 4, 5);
     }
   }
-  ctx.fillStyle = tone;
 }
 
 export function drawSkyline(ctx, base, opts = {}) {
@@ -62,16 +61,11 @@ export function drawBaize(ctx, rect) {
   ctx.save();
   ctx.clip();
   ctx.lineWidth = 1;
-  for (let i = -h; i < w; i += 5) {
+  for (let i = -h; i < w; i += 6) {
     ctx.strokeStyle = 'rgba(232,255,244,0.08)';
     ctx.beginPath();
     ctx.moveTo(x + i, y);
     ctx.lineTo(x + i + h, y + h);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(0,30,25,0.12)';
-    ctx.beginPath();
-    ctx.moveTo(x + i + h, y);
-    ctx.lineTo(x + i, y + h);
     ctx.stroke();
   }
   const spot = ctx.createRadialGradient(x + w / 2, y + 30, 10, x + w / 2, y + 80, w * 0.55);
@@ -90,18 +84,6 @@ export function drawBaize(ctx, rect) {
   ctx.stroke();
 }
 
-function woodGrain(ctx, top) {
-  const rng = makeRng(4);
-  ctx.lineWidth = 1.5;
-  for (let y = top + 6; y < H; y += 5 + rng.int(0, 5)) {
-    ctx.strokeStyle = rng.next() < 0.5 ? 'rgba(255,200,140,0.07)' : 'rgba(20,8,2,0.25)';
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.bezierCurveTo(W * 0.3, y + rng.int(-6, 6), W * 0.7, y + rng.int(-6, 6), W, y);
-    ctx.stroke();
-  }
-}
-
 function paintStaticTable(ctx) {
   drawSky(ctx, SKIES.dusk, 150, 700);
   drawSkyline(ctx, 140);
@@ -115,12 +97,20 @@ function paintStaticTable(ctx) {
   ctx.strokeStyle = '#E9BE62';
   ctx.lineWidth = 3;
   ctx.stroke();
-  woodGrain(ctx, 112);
+  const rng = makeRng(4);
+  ctx.lineWidth = 1.5;
+  for (let y = 118; y < H; y += 6 + rng.int(0, 5)) {
+    ctx.strokeStyle = rng.next() < 0.5 ? 'rgba(255,200,140,0.07)' : 'rgba(20,8,2,0.25)';
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(W * 0.3, y + rng.int(-6, 6), W * 0.7, y + rng.int(-6, 6), W, y);
+    ctx.stroke();
+  }
   drawBaize(ctx, LAYOUT.table);
-  const vignette = ctx.createRadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 820);
-  vignette.addColorStop(0, 'rgba(0,0,0,0)');
-  vignette.addColorStop(1, 'rgba(10,3,0,0.62)');
-  ctx.fillStyle = vignette;
+  const vig = ctx.createRadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 820);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(10,3,0,0.62)');
+  ctx.fillStyle = vig;
   ctx.fillRect(0, 0, W, H);
 }
 

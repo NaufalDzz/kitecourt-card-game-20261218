@@ -1,5 +1,4 @@
-// Table-wide constants: canvas size, duel numbers, lane names, the layout grid
-// and the golden-hour walnut, brass and silk-baize palette.
+// Table-wide constants: canvas size, duel numbers, lane names and palette.
 
 export const W = 1280;
 export const H = 800;
@@ -20,10 +19,7 @@ export const RUN_BONUS = 4;
 export const ECHO_BONUS = 3;
 export const FORK_BONUS = 3;
 
-// Wind (the spend budget) grows each round, capped at 8.
-export function windForRound(round) {
-  return Math.min(8, round + 3);
-}
+export const windForRound = (round) => Math.min(8, round + 3);
 
 export const LAYOUT = {
   banner: { x: 292, y: 8, w: 664, h: 38 },
@@ -32,11 +28,7 @@ export const LAYOUT = {
   roundPanel: { x: 968, y: 8, w: 300, h: 66 },
   intentPanel: { x: 968, y: 80, w: 300, h: 112 },
   table: { x: 12, y: 122, w: 944, h: 424 },
-  lanes: [
-    { x: 24, y: 132, w: 300, h: 360 },
-    { x: 334, y: 132, w: 300, h: 360 },
-    { x: 644, y: 132, w: 300, h: 360 },
-  ],
+  lanes: [{ x: 24, y: 132, w: 300, h: 360 }, { x: 334, y: 132, w: 300, h: 360 }, { x: 644, y: 132, w: 300, h: 360 }],
   wheel: { x: 968, y: 198, w: 300, h: 168 },
   combos: { x: 968, y: 372, w: 300, h: 176 },
   planBar: { x: 24, y: 500, w: 920, h: 38 },
@@ -47,7 +39,7 @@ export const LAYOUT = {
 };
 
 export const HAND_CARD = { w: 126, h: 176 };
-export const LANE_CARD = { w: 84, h: 118 };
+export const LANE_CARD = { w: 86, h: 120 };
 
 export const INK = '#24160D';
 export const IVORY = '#FFF6E2';
@@ -60,7 +52,4 @@ export const GLOW = '#FFE07A';
 
 export const FONT = '"Trebuchet MS", "Segoe UI", Verdana, sans-serif';
 export const DISPLAY_FONT = 'Georgia, "Palatino Linotype", "Times New Roman", serif';
-
-export function font(size, weight = 'bold', family = FONT) {
-  return `${weight} ${size}px ${family}`;
-}
+export const font = (size, weight = 'bold', family = FONT) => `${weight} ${size}px ${family}`;

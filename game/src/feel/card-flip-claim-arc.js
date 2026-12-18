@@ -3,12 +3,10 @@
 import { INK, GLOW, LANE_CARD } from '../core/game-config.js';
 import { rr, outlined } from '../stage/canvas-and-paint-kit.js';
 
-function bezierAt(a, c, b, k) {
-  return {
-    x: (1 - k) ** 2 * a.x + 2 * (1 - k) * k * c.x + k * k * b.x,
-    y: (1 - k) ** 2 * a.y + 2 * (1 - k) * k * c.y + k * k * b.y,
-  };
-}
+const bezierAt = (a, c, b, k) => ({
+  x: (1 - k) ** 2 * a.x + 2 * (1 - k) * k * c.x + k * k * b.x,
+  y: (1 - k) ** 2 * a.y + 2 * (1 - k) * k * c.y + k * k * b.y,
+});
 
 function glowStroke(ctx, a, c, b, width, color, blur) {
   ctx.save();
@@ -33,9 +31,8 @@ export function drawClaimCord(ctx, anchor, card, t = 0) {
   ctx.lineDashOffset = -t * 0.06;
   glowStroke(ctx, anchor, ctrl, card, 2, '#FFF8D8', 0);
   ctx.restore();
-  for (let i = 0; i < 14; i += 1) {
-    const k = 0.14 + (i / 14) * 0.76;
-    const p = bezierAt(anchor, ctrl, card, k);
+  for (let i = 0; i < 12; i += 1) {
+    const p = bezierAt(anchor, ctrl, card, 0.14 + (i / 12) * 0.76);
     const j = Math.sin(i * 2.3 + t * 0.01) * 5;
     ctx.fillStyle = i % 2 ? '#FFF6C8' : '#FFC93A';
     ctx.beginPath();
@@ -61,21 +58,21 @@ export function drawFlipBurst(ctx, cx, cy, t = 0, reach = 96) {
 }
 
 export function drawClaimBadge(ctx, text, cx, cy) {
-  ctx.font = 'bold 17px "Trebuchet MS", sans-serif';
-  const w = ctx.measureText(text).width + 26;
+  ctx.font = 'bold 16px "Trebuchet MS", sans-serif';
+  const w = ctx.measureText(text).width + 24;
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(-0.06);
+  ctx.rotate(-0.05);
   ctx.shadowColor = GLOW;
-  ctx.shadowBlur = 16;
-  rr(ctx, -w / 2, -16, w, 32, 16);
+  ctx.shadowBlur = 14;
+  rr(ctx, -w / 2, -15, w, 30, 15);
   ctx.fillStyle = '#FFD54A';
   ctx.fill();
   ctx.shadowBlur = 0;
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  outlined(ctx, text, 0, 1, 17, '#FFFFFF', '#6A3A00');
+  outlined(ctx, text, 0, 1, 16, '#FFFFFF', '#6A3A00');
   ctx.restore();
 }
 
