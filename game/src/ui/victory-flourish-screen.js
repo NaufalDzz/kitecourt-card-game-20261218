@@ -1,100 +1,102 @@
-// Victory: golden sunburst, kite streamers and confetti, the final score, stars,
-// match stats, best combo, then a pick-1-of-3 boon draft and NEXT RIVAL.
+// Victory screen: gold spotlight, rank stars, match telemetry and the 3-boon draft.
 
-import { W, H, INK, IVORY, DISPLAY_FONT } from '../core/game-config.js';
-import { addRegion, isHovered } from '../core/input-controls.js';
-import { drawSuitShape, SUITS } from '../cards/suit-colour-and-shape.js';
-import { drawPortrait } from '../stage/portrait-illustrations.js';
-import { drawPanel, drawButton, label, outlined, drawKite } from '../stage/table-scene-canvas.js';
-import { drawStar } from '../stage/seal-and-star-tokens.js';
-import { drawSunbeams, drawConfetti, drawStreamers } from '../feel/win-lands-with-a-flourish.js';
+import { INK, CREAM, BRASS_LIGHT, GLOW } from '../core/game-config.js';
+import { addRegion } from '../core/input-controls.js';
+import { SUITS } from '../cards/suit-colour-and-shape.js';
+import { drawSunbeams, drawConfetti } from '../feel/win-lands-with-a-flourish.js';
+import { drawSky, drawSkyline, SKIES } from '../stage/rooftop-atmosphere-and-table.js';
+import { drawLanternString, drawSkyKite } from '../stage/festival-kites-and-lanterns.js';
+import { walnutPanel, creamPanel, embossed, label, fitLabel, outlined, wrapText, rr } from '../stage/canvas-and-paint-kit.js';
+import { drawButton } from '../stage/tactile-buttons.js';
+import { drawPortrait, drawCardArt } from '../stage/painted-art-atlas.js';
+import { drawSuitBadge } from '../stage/card-back-and-badges.js';
 
-export function drawScoreLine(ctx, duel, y, tone) {
-  drawPortrait(ctx, 12, W / 2 - 290, y, 44);
-  drawPortrait(ctx, duel.rival.id, W / 2 + 290, y, 44);
-  label(ctx, 'YOU', W / 2 - 120, y - 40, 16, tone);
-  label(ctx, duel.rival.name.toUpperCase(), W / 2 + 120, y - 40, 16, tone);
-  outlined(ctx, `${duel.you.life}`, W / 2 - 120, y + 8, 64, '#FFFFFF', INK, DISPLAY_FONT);
-  outlined(ctx, `${duel.foe.life}`, W / 2 + 120, y + 8, 64, '#FFFFFF', INK, DISPLAY_FONT);
-  ctx.fillStyle = '#E8B730';
-  ctx.beginPath();
-  ctx.arc(W / 2, y + 4, 28, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  label(ctx, 'VS', W / 2, y + 5, 20, INK);
-}
+const RANKS = ['C', 'B', 'A', 'S'];
 
-export function drawStatsRow(ctx, duel, y) {
+export function duelScore(duel, stars) {
   const s = duel.stats;
-  const cells = [['ROUNDS', s.rounds], ['DEALT', s.dealt], ['TAKEN', s.taken], ['CLAIMS', s.claims], ['COMBOS', s.combos], ['SWEEPS', s.sweeps]];
-  cells.forEach(([name, value], i) => {
-    const r = { x: W / 2 - 330 + i * 112, y, w: 100, h: 64 };
-    drawPanel(ctx, r, { fill: 'rgba(255,250,236,0.94)', radius: 10 });
-    label(ctx, String(value), r.x + 50, r.y + 26, 26, INK);
-    label(ctx, name, r.x + 50, r.y + 50, 11, '#8A4B12');
-  });
+  return s.dealt * 60 + s.claims * 150 + s.combos * 40 + duel.you.life * 25 + stars * 250;
 }
 
-function drawStars(ctx, count, y) {
+function backdrop(ctx, t) {
+  drawSky(ctx, SKIES.gold, 800, 640);
+  drawSunbeams(ctx, 640, 90, t);
+  drawSkyline(ctx, 790, { seed: 21, far: 'rgba(60,20,10,0.8)', near: '#200A04' });
+  drawLanternString(ctx, -10, 14, 430, 24, 30, 5, t);
+  drawLanternString(ctx, 850, 24, 1290, 14, 30, 5, t);
+  drawSkyKite(ctx, 120, 260, 24, ['#E64833', '#FFD764'], t, 0.3);
+  drawSkyKite(ctx, 1170, 240, 24, ['#2A9DF4', '#FFF1C8'], t + 400, -0.25);
+  drawConfetti(ctx, t, 7, 110);
+}
+
+function rankRow(ctx, stars) {
   for (let i = 0; i < 3; i += 1) {
-    const lit = i < count;
-    drawStar(ctx, W / 2 - 64 + i * 64, y, i === 1 ? 28 : 23, lit ? '#FFC83A' : 'rgba(120,90,60,0.4)');
+    outlined(ctx, '\u2605', 560 + i * 80, 166, i === 1 ? 70 : 58, i < stars ? '#FFD54A' : 'rgba(255,255,255,0.2)', '#3A1400');
   }
+  const word = stars === 1 ? 'STAR' : 'STARS';
+  outlined(ctx, `\u2605 ${RANKS[stars]}-RANK \u00B7 ${stars} ${word} \u2605`, 640, 214, 24, GLOW, '#3A1400');
 }
 
-function drawBoonTile(ctx, boon, i, picked) {
-  const r = { x: W / 2 - 450 + i * 305, y: 538, w: 290, h: 120 };
-  const hot = isHovered(r) || picked === i;
-  drawPanel(ctx, r, { fill: hot ? '#FFF2C2' : 'rgba(255,250,236,0.97)', edge: hot ? '#E59A12' : SUITS[boon.suit].deep, thick: hot ? 4 : 2.5 });
-  drawSuitShape(ctx, boon.suit, r.x + 38, r.y + 50, 24);
-  label(ctx, boon.name, r.x + 72, r.y + 36, 23, SUITS[boon.suit].deep, 'left', 'bold', 210);
-  label(ctx, boon.text, r.x + 72, r.y + 68, 18, INK, 'left', 'bold', 210);
-  label(ctx, `PRESS ${i + 1}`, r.x + r.w / 2, r.y + 102, 12, '#8A4B12');
-  addRegion(r, 'boon', i);
+function scoreRow(ctx, duel) {
+  const panel = { x: 200, y: 238, w: 880, h: 92 };
+  walnutPanel(ctx, panel, { glow: 'rgba(255,214,90,0.5)' });
+  drawPortrait(ctx, duel.captain, panel.x + 54, panel.y + 46, 38);
+  drawPortrait(ctx, duel.rival.id, panel.x + panel.w - 54, panel.y + 46, 38, { mood: 'defeated' });
+  outlined(ctx, `YOU ${duel.you.life}`, 430, panel.y + 46, 44, '#C8FFB4', INK);
+  label(ctx, 'vs', 560, panel.y + 48, 22, CREAM);
+  outlined(ctx, String(duel.foe.life), 616, panel.y + 46, 44, '#FFB4A0', INK);
+  fitLabel(ctx, duel.rival.name.toUpperCase(), 652, panel.y + 48, 26, CREAM, 300, 'left');
+}
+
+function telemetry(ctx, duel, stars) {
+  const r = { x: 240, y: 342, w: 800, h: 46 };
+  creamPanel(ctx, r, { r: 23, top: '#FFF4D6', bottom: '#F0D9A0' });
+  const s = duel.stats;
+  const cw = s.combos === 1 ? 'COMBO' : 'COMBOS';
+  const parts = [`BEST FLIP +${s.bestHit}`, `${s.claims} CLAIMED`, `${s.combos} ${cw}`, `SCORE ${duelScore(duel, stars).toLocaleString('en-US')}`];
+  fitLabel(ctx, parts.join('  \u00B7  '), r.x + r.w / 2, r.y + r.h / 2 + 1, 22, INK, r.w - 30);
+}
+
+function boonCard(ctx, boon, r, on, key) {
+  walnutPanel(ctx, r, { glow: on ? '#FFE57A' : null, top: on ? '#B8791E' : '#4A2A16', bottom: on ? '#4F2D08' : '#24120A' });
+  const art = { x: r.x + r.w / 2 - 70, y: r.y + 10, w: 140, h: 96 };
+  ctx.save();
+  rr(ctx, art.x, art.y, art.w, art.h, 8);
+  ctx.clip();
+  drawCardArt(ctx, boon.motif, boon.suit, art.x, art.y, art.w, art.h);
+  ctx.restore();
+  drawSuitBadge(ctx, boon.suit, r.x + 32, r.y + 34, 17);
+  outlined(ctx, String(key), r.x + r.w - 30, r.y + 34, 26, GLOW, INK);
+  fitLabel(ctx, boon.name.toUpperCase(), r.x + r.w / 2, r.y + 120, 22, on ? '#FFF4B8' : CREAM, r.w - 24);
+  wrapText(ctx, boon.text, r.x + r.w / 2, r.y + 145, r.w - 28, 19, 16, on ? '#FFF9E2' : SUITS[boon.suit].pale, 'bold', 'center');
+  if (on) {
+    rr(ctx, r.x + r.w / 2 - 58, r.y + r.h - 26, 116, 19, 9);
+    ctx.fillStyle = '#FFE57A';
+    ctx.fill();
+    label(ctx, 'SELECTED \u2713', r.x + r.w / 2, r.y + r.h - 16, 12, INK);
+  }
 }
 
 export function drawVictoryScreen(ctx, duel, campaign, stars, t, picked = -1) {
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#FFE7A0');
-  sky.addColorStop(1, '#F59E3B');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-  drawSunbeams(ctx, W / 2, 110, t, { rays: 24, reach: 1100 });
-  drawStreamers(ctx, t);
-  drawConfetti(ctx, t, 11, 90);
-  drawKite(ctx, 170, 150, 34, '#E64833', t);
-  drawKite(ctx, 1110, 140, 30, '#2A9DF4', t + 500);
-  drawKite(ctx, 300, 300, 20, '#22A65B', t + 900);
-  drawKite(ctx, 990, 300, 22, '#B65BD6', t + 300);
-  outlined(ctx, 'VICTORY!', W / 2, 82, 104, '#FFD040', '#6B3000', DISPLAY_FONT);
-  if (duel.stats.sweeps) {
-    ctx.fillStyle = '#C8361F';
-    ctx.beginPath();
-    ctx.roundRect(W / 2 - 150, 140, 300, 34, 17);
-    ctx.fill();
-    label(ctx, `GRAND SWEEP ×${Math.max(2, duel.stats.sweeps * 2)}`, W / 2, 158, 20, IVORY);
+  backdrop(ctx, t);
+  embossed(ctx, 'VICTORY!', 640, 82, 108, { glow: 'rgba(255,220,120,0.9)' });
+  rankRow(ctx, stars);
+  scoreRow(ctx, duel);
+  telemetry(ctx, duel, stars);
+  const offer = campaign && campaign.offer;
+  if (offer) {
+    outlined(ctx, 'PICK 1 OF 3 CAMPAIGN BOONS', 640, 412, 22, BRASS_LIGHT, '#2A1000');
+    offer.forEach((boon, i) => {
+      const on = i === picked;
+      const r = { x: 196 + i * 304, y: on ? 422 : 430, w: 280, h: 202 };
+      boonCard(ctx, boon, r, on, i + 1);
+      addRegion(r, 'boon', i);
+    });
   }
-  drawScoreLine(ctx, duel, 236, '#6B3000');
-  drawStars(ctx, stars, 312);
-  drawStatsRow(ctx, duel, 346);
-  ctx.fillStyle = 'rgba(255,248,226,0.92)';
-  ctx.beginPath();
-  ctx.roundRect(W / 2 - 330, 420, 660, 32, 16);
-  ctx.fill();
-  label(ctx, `BEST HIT: ${duel.stats.bestCombo || 'steady pressure'}`, W / 2, 437, 17, '#5A2A08');
-  if (campaign && campaign.offer) {
-    outlined(ctx, 'CHOOSE 1 OF 3 CAMPAIGN BOONS', W / 2, 500, 28, '#FFF6D0', '#6B3000');
-    campaign.offer.forEach((boon, i) => drawBoonTile(ctx, boon, i, picked));
-  } else {
-    label(ctx, 'Quick duel won. Try the campaign for boons!', W / 2, 560, 20, '#5A2A08');
-  }
-  const next = { x: W / 2 - 160, y: 690, w: 320, h: 62 };
-  const text = campaign && campaign.offer ? 'NEXT RIVAL' : 'PLAY AGAIN';
-  drawButton(ctx, next, text, { tone: 'gold', size: 26, hot: true, key: '↵' });
+  const next = { x: 500, y: 652, w: 280, h: 62 };
+  drawButton(ctx, next, campaign ? 'NEXT RIVAL' : 'DUEL AGAIN', { face: 'gold', size: 26, key: '\u21B5' });
   addRegion(next, 'confirm');
-  const title = { x: W / 2 + 180, y: 702, w: 120, h: 40 };
-  drawButton(ctx, title, 'TITLE', { size: 16, key: 'Esc' });
-  addRegion(title, 'back');
+  const back = { x: 800, y: 664, w: 120, h: 40 };
+  drawButton(ctx, back, 'TITLE', { face: 'walnut', size: 15, key: 'Esc' });
+  addRegion(back, 'back');
 }

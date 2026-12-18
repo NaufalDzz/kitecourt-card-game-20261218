@@ -1,15 +1,17 @@
-// Live plan preview and the best-play hint: both run the real clash rules on a
-// copy of the table, guessing 5 for any veiled rival card you have not peeked.
+// The best-play hint: a greedy search that runs the real clash rules on a copy
+// of the table, guessing 5 for any veiled rival card you have not peeked.
 
 import { LANE_NAMES, SLOTS_PER_LANE } from '../core/game-config.js';
+import { SUITS } from '../cards/suit-colour-and-shape.js';
 import { resolveClash } from './clash-resolution.js';
-import { comboLabel } from './multi-way-card-combos.js';
 
 const GUESS = 5;
 
-function sketch(duel, lanes) {
+// A throwaway copy of the table the rules can resolve without touching the duel.
+export function sketch(duel, lanes = duel.lanes) {
   return {
     mods: duel.mods,
+    foeMods: duel.foeMods,
     winds: duel.winds,
     lanes: lanes.map((lane) => ({
       you: lane.you.slice(),
@@ -19,7 +21,7 @@ function sketch(duel, lanes) {
 }
 
 export function previewClash(duel) {
-  return resolveClash(sketch(duel, duel.lanes));
+  return resolveClash(sketch(duel));
 }
 
 function scoreOf(result) {
@@ -27,9 +29,27 @@ function scoreOf(result) {
   return result.toFoe - result.toYou + claims * 2 + result.heal * 0.5;
 }
 
+function playCost(duel, card) {
+  return Math.max(1, card.cost - duel.mods.costCut[card.suit]);
+}
+
+// The single best lane for one card, scored by the projected clash.
+function bestMoveFor(duel, table, card, h, wind, current) {
+  let best = null;
+  if (playCost(duel, card) > wind) return null;
+  table.lanes.forEach((lane, li) => {
+    if (lane.you.length >= SLOTS_PER_LANE) return;
+    lane.you.push(card);
+    const score = scoreOf(resolveClash(table));
+    lane.you.pop();
+    if (score > current + 0.4 && (!best || score > best.score)) best = { h, li, score, cost: playCost(duel, card), card };
+  });
+  return best;
+}
+
 // Greedy search: keep adding the single play that improves the projection most.
 export function bestPlay(duel) {
-  const table = sketch(duel, duel.lanes);
+  const table = sketch(duel);
   const hand = duel.you.hand.slice();
   let wind = duel.wind;
   let current = scoreOf(resolveClash(table));
@@ -37,15 +57,8 @@ export function bestPlay(duel) {
   for (;;) {
     let best = null;
     hand.forEach((card, h) => {
-      const cost = Math.max(1, card.cost - duel.mods.costCut[card.suit]);
-      if (cost > wind) return;
-      table.lanes.forEach((lane, li) => {
-        if (lane.you.length >= SLOTS_PER_LANE) return;
-        lane.you.push(card);
-        const score = scoreOf(resolveClash(table));
-        lane.you.pop();
-        if (score > current + 0.4 && (!best || score > best.score)) best = { h, li, score, cost, card };
-      });
+      const move = bestMoveFor(duel, table, card, h, wind, current);
+      if (move && (!best || move.score > best.score)) best = move;
     });
     if (!best) break;
     table.lanes[best.li].you.push(best.card);
@@ -59,20 +72,6 @@ export function bestPlay(duel) {
 
 export function hintText(plan) {
   if (!plan.moves.length) return 'Hold your hand: nothing improves this clash';
-  const steps = plan.moves.slice(0, 3).map((m) => `${m.card.value} ${m.card.suit} to ${LANE_NAMES[m.lane]}`);
+  const steps = plan.moves.slice(0, 3).map((m) => `${m.card.value} ${SUITS[m.card.suit].name} to ${LANE_NAMES[m.lane]}`);
   return `${steps.join(' + ')} = deal ${plan.result.toFoe}, take ${plan.result.toYou}`;
-}
-
-// The one-line plan bar: projected damage both ways plus the best thing happening.
-export function planLine(duel) {
-  const r = previewClash(duel);
-  const notes = [];
-  r.lanes.forEach((lane, i) => {
-    if (lane.claims.length) notes.push(`CLAIM at ${LANE_NAMES[i]}`);
-    for (const combo of lane.youCombos) notes.push(comboLabel(combo));
-  });
-  if (r.youRun) notes.push(comboLabel(r.youRun));
-  if (r.sweep === 'you') notes.push('GRAND SWEEP x2');
-  const head = `deal ${r.toFoe} · take ${r.toYou}`;
-  return { text: notes.length ? `${head}  ·  ${notes.slice(0, 3).join(' · ')}` : head, result: r };
 }

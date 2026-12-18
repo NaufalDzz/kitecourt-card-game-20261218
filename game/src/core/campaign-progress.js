@@ -1,12 +1,14 @@
-// Campaign progress across the 3-act, 12-rival trail: boons, stars and saving.
+// Campaign progress across the 3-act, 18-rival trail: captain, boons, stars and saving.
 
-import { RIVALS, modsFromBoons, offerBoons } from '../cards/campaign-rivals-and-boons.js';
+import { RIVALS } from '../cards/coastal-rivals-roster.js';
+import { modsFromBoons, offerBoons } from '../cards/campaign-boons.js';
+import { withCaptain } from '../cards/sky-captains-and-archetypes.js';
 import { hashString } from './seeded-rng.js';
 
-const SAVE_KEY = 'kitecourt-campaign-v1';
+const SAVE_KEY = 'kitecourt-campaign-v2';
 
-export function newCampaign(seed = 1) {
-  return { seed, rivalIndex: 0, boons: [], stars: [], wins: 0, losses: 0, offer: null };
+export function newCampaign(seed = 1, captain = 'kestrel') {
+  return { seed, captain, rivalIndex: 0, boons: [], stars: [], wins: 0, losses: 0, offer: null };
 }
 
 export function loadCampaign() {
@@ -32,7 +34,7 @@ export function currentRival(campaign) {
 }
 
 export function campaignMods(campaign) {
-  return modsFromBoons(campaign.boons);
+  return withCaptain(modsFromBoons(campaign.boons), campaign.captain);
 }
 
 export function duelSeed(campaign) {

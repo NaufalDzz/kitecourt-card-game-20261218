@@ -1,147 +1,102 @@
-// Paints one card: ivory stock, big value numeral + suit shape, brass-and-plum
-// cost hexagon, illustrated vignette, name ribbon and ability line. Also backs.
+// Card face renderer: suit/Gilded frame, painted art window, value, cost and ability.
 
-import { INK, IVORY, PLUM, BRASS, BRASS_LIGHT, font, DISPLAY_FONT } from '../core/game-config.js';
-import { SUITS, drawSuitShape } from '../cards/suit-colour-and-shape.js';
+import { INK, IVORY } from '../core/game-config.js';
+import { SUITS } from '../cards/suit-colour-and-shape.js';
 import { abilityOf } from '../cards/card-catalog.js';
-import { drawIllustration } from '../cards/card-illustrations.js';
+import { rr, fitLabel, wrapText } from './canvas-and-paint-kit.js';
+import { drawCardArt } from './painted-art-atlas.js';
+import { drawSuitBadge, drawCostGem, drawValueShield, drawTagChip } from './card-back-and-badges.js';
 
-function hexagon(ctx, cx, cy, r) {
-  ctx.beginPath();
-  for (let i = 0; i < 6; i += 1) {
-    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-    ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+function frame(ctx, card, x, y, w, h, r) {
+  const s = SUITS[card.suit];
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  if (card.gilded) {
+    g.addColorStop(0, '#FFF1B0');
+    g.addColorStop(0.5, '#D9A23A');
+    g.addColorStop(1, '#FFE08A');
+  } else {
+    g.addColorStop(0, s.main);
+    g.addColorStop(1, s.deep);
   }
-  ctx.closePath();
-}
-
-export function drawCostBadge(ctx, cost, cx, cy, r) {
-  hexagon(ctx, cx, cy, r);
-  ctx.fillStyle = BRASS;
+  rr(ctx, x, y, w, h, r);
+  ctx.fillStyle = g;
   ctx.fill();
-  ctx.lineWidth = Math.max(1, r * 0.12);
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  hexagon(ctx, cx, cy, r * 0.74);
-  ctx.fillStyle = PLUM;
-  ctx.fill();
-  ctx.fillStyle = BRASS_LIGHT;
-  ctx.font = font(Math.round(r * 1.05));
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(String(cost), cx, cy + r * 0.06);
-}
-
-function frame(ctx, x, y, w, h, fill, edge, gilded) {
-  const r = Math.max(5, w * 0.08);
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.lineWidth = Math.max(2, w * 0.035);
-  ctx.strokeStyle = gilded ? '#E8B730' : edge;
-  ctx.stroke();
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 2;
   ctx.strokeStyle = INK;
   ctx.stroke();
 }
 
-export function drawCardBack(ctx, x, y, w, h, suit = null) {
+function artWindow(ctx, card, x, y, w, h) {
   ctx.save();
-  frame(ctx, x, y, w, h, '#7A3E2A', '#3B1E12', false);
-  ctx.beginPath();
-  ctx.roundRect(x + w * 0.1, y + w * 0.1, w * 0.8, h - w * 0.2, w * 0.05);
-  ctx.strokeStyle = BRASS_LIGHT;
-  ctx.lineWidth = Math.max(1, w * 0.025);
-  ctx.stroke();
-  const cx = x + w / 2;
-  const cy = y + h / 2;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - h * 0.28);
-  ctx.lineTo(cx + w * 0.28, cy);
-  ctx.lineTo(cx, cy + h * 0.28);
-  ctx.lineTo(cx - w * 0.28, cy);
-  ctx.closePath();
-  ctx.fillStyle = suit ? '#FFF3D6' : '#A65A33';
-  ctx.fill();
-  ctx.strokeStyle = BRASS_LIGHT;
-  ctx.stroke();
-  if (suit) {
-    drawSuitShape(ctx, suit, cx, cy, w * 0.2);
-    ctx.fillStyle = BRASS_LIGHT;
-    ctx.font = font(Math.round(w * 0.2));
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('?', cx, y + h * 0.88);
-  }
+  rr(ctx, x, y, w, h, 6);
+  ctx.clip();
+  drawCardArt(ctx, card.motif, card.suit, x, y, w, h);
+  const shade = ctx.createLinearGradient(0, y, 0, y + h);
+  shade.addColorStop(0.7, 'rgba(0,0,0,0)');
+  shade.addColorStop(1, 'rgba(0,0,0,0.3)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(x, y, w, h);
   ctx.restore();
+  rr(ctx, x, y, w, h, 6);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(36,22,13,0.85)';
+  ctx.stroke();
+}
+
+function bigFace(ctx, card, x, y, w, h, opts) {
+  const s = SUITS[card.suit];
+  const artH = Math.round(h * 0.5);
+  artWindow(ctx, card, x + 7, y + 7, w - 14, artH);
+  drawValueShield(ctx, card, x + 4, y + 4, 36);
+  drawCostGem(ctx, opts.cost ?? card.cost, x + w - 17, y + 19, 14);
+  drawSuitBadge(ctx, card.suit, x + w - 19, y + artH - 6, 13);
+  const plateY = y + artH + 11;
+  rr(ctx, x + 6, plateY, w - 12, 20, 5);
+  ctx.fillStyle = IVORY;
+  ctx.fill();
+  fitLabel(ctx, card.name, x + w / 2, plateY + 10.5, 13, INK, w - 20);
+  rr(ctx, x + 6, plateY + 24, w - 12, h - artH - 42, 6);
+  ctx.fillStyle = 'rgba(255,248,228,0.94)';
+  ctx.fill();
+  const ability = abilityOf(card);
+  fitLabel(ctx, ability.name.toUpperCase(), x + w / 2, plateY + 35, 12, s.deep, w - 20);
+  wrapText(ctx, ability.text, x + w / 2, plateY + 51, w - 16, 12, 11, '#3B2A1E', 'bold', 'center');
+}
+
+function smallFace(ctx, card, x, y, w, h) {
+  const s = SUITS[card.suit];
+  artWindow(ctx, card, x + 5, y + 5, w - 10, h - 29);
+  drawValueShield(ctx, card, x + 3, y + 3, 28);
+  drawSuitBadge(ctx, card.suit, x + w - 14, y + 14, 10);
+  rr(ctx, x + 4, y + h - 22, w - 8, 18, 4);
+  ctx.fillStyle = 'rgba(255,248,228,0.95)';
+  ctx.fill();
+  fitLabel(ctx, abilityOf(card).name.toUpperCase(), x + w / 2, y + h - 12.5, 11, s.deep, w - 12);
 }
 
 export function drawCard(ctx, card, x, y, w, h, opts = {}) {
-  if (opts.back) {
-    drawCardBack(ctx, x, y, w, h, opts.showSuit ? card.suit : null);
-    return;
-  }
-  if (card.veiled && !opts.reveal) {
-    drawCardBack(ctx, x, y, w, h, card.suit);
-    return;
-  }
-  const s = SUITS[card.suit];
+  const r = Math.max(6, w * 0.08);
   ctx.save();
-  if (opts.glow) {
-    ctx.shadowColor = opts.glow;
-    ctx.shadowBlur = 18;
-  }
-  frame(ctx, x, y, w, h, IVORY, s.main, card.gilded);
-  ctx.shadowBlur = 0;
-  const pad = w * 0.07;
-  const illoY = y + h * 0.22;
-  const illoH = h * (w < 100 ? 0.5 : 0.42);
-  drawIllustration(ctx, card.motif, x + pad, illoY, w - pad * 2, illoH, card.suit, card.variant);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(x + pad, illoY, w - pad * 2, illoH);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = font(Math.round(w * 0.3), 'bold', DISPLAY_FONT);
-  ctx.lineWidth = Math.max(2, w * 0.04);
-  ctx.strokeStyle = IVORY;
-  const numX = x + w * 0.19;
-  const numY = y + h * 0.11;
-  ctx.strokeText(String(card.value), numX, numY);
-  ctx.fillStyle = s.deep;
-  ctx.fillText(String(card.value), numX, numY);
-  drawSuitShape(ctx, card.suit, x + w * 0.43, y + h * 0.1, w * 0.095);
-  drawCostBadge(ctx, card.cost, x + w - w * 0.16, y + w * 0.16, w * 0.13);
-  if (card.gilded) {
-    const gx = x + w - w * 0.16;
-    const gy = y + w * 0.34;
-    ctx.fillStyle = '#E8B730';
-    ctx.beginPath();
-    ctx.roundRect(gx - w * 0.11, gy - w * 0.055, w * 0.22, w * 0.11, w * 0.04);
-    ctx.fill();
-    ctx.fillStyle = '#5A3000';
-    ctx.font = font(Math.round(w * 0.085));
-    ctx.fillText('+1', gx, gy + 1);
-  }
-  drawCaption(ctx, card, x, y, w, h, s, illoY + illoH);
+  ctx.shadowColor = opts.glow || 'rgba(8,3,0,0.55)';
+  ctx.shadowBlur = opts.glow ? 22 : 10;
+  ctx.shadowOffsetY = opts.glow ? 0 : 5;
+  rr(ctx, x, y, w, h, r);
+  ctx.fillStyle = '#000';
+  ctx.fill();
   ctx.restore();
-}
-
-function drawCaption(ctx, card, x, y, w, h, s, top) {
-  const ribbonH = h * 0.1;
-  ctx.fillStyle = s.main;
-  ctx.fillRect(x + 2, top + 2, w - 4, ribbonH);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = font(Math.round(w * (w < 100 ? 0.12 : 0.095)));
-  const label = w < 100 ? abilityOf(card).name.toUpperCase() : card.name;
-  ctx.fillText(label, x + w / 2, top + 2 + ribbonH / 2 + 1, w - 8);
-  if (w < 100) return;
-  const ability = abilityOf(card);
-  ctx.fillStyle = s.deep;
-  ctx.font = font(Math.round(w * 0.09));
-  ctx.fillText(ability.name.toUpperCase(), x + w / 2, top + ribbonH + h * 0.075);
-  ctx.fillStyle = INK;
-  ctx.font = font(Math.round(w * 0.082), '600');
-  ctx.fillText(ability.text, x + w / 2, top + ribbonH + h * 0.15, w - 10);
+  frame(ctx, card, x, y, w, h, r);
+  if (w >= 110) bigFace(ctx, card, x, y, w, h, opts);
+  else smallFace(ctx, card, x, y, w, h);
+  if (opts.glow) {
+    rr(ctx, x - 2, y - 2, w + 4, h + 4, r + 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = opts.glow;
+    ctx.stroke();
+  }
+  if (opts.dim) {
+    rr(ctx, x, y, w, h, r);
+    ctx.fillStyle = 'rgba(20,10,4,0.45)';
+    ctx.fill();
+  }
+  if (opts.tag) drawTagChip(ctx, opts.tag.text, x + w / 2, w >= 110 ? y - 8 : y + h - 40, opts.tag.fill);
 }

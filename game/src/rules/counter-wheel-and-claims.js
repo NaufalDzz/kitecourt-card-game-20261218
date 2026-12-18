@@ -11,7 +11,7 @@ function counterAmount(card, wind, mods) {
 }
 
 // Returns, per slot, who countered whom and which rival cards get claimed.
-export function resolveCounters(lane, wind, mods) {
+export function resolveCounters(lane, wind, mods, foeMods = null) {
   const counters = [];
   const claims = [];
   const claimedUids = new Set();
@@ -29,15 +29,10 @@ export function resolveCounters(lane, wind, mods) {
   lane.foe.forEach((card, slot) => {
     const facing = lane.you[slot];
     if (claimedUids.has(card.uid) || !facing || !beats(card.suit, facing.suit)) return;
-    const amount = COUNTER_BONUS + (wind.counterDelta || 0);
+    const amount = counterAmount(card, wind, foeMods);
     counters.push({ side: 'foe', slot, uid: card.uid, target: facing.uid, amount });
   });
   return { counters, claims, claimedUids };
-}
-
-// The plain-English line shown on the counter wheel for a pairing.
-export function counterLine(attackerSuit, defenderSuit, names) {
-  return `${names[attackerSuit]} beats ${names[defenderSuit]} +${COUNTER_BONUS}`;
 }
 
 // Quick check used by hints and hand badges: would this card counter the slot it lands in?

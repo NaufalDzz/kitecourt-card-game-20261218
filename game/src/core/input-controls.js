@@ -24,10 +24,6 @@ export function hitTest(x, y) {
   return null;
 }
 
-export function isHovered(rect) {
-  return pointer.x >= rect.x && pointer.x <= rect.x + rect.w && pointer.y >= rect.y && pointer.y <= rect.y + rect.h;
-}
-
 export function onAction(fn) {
   listeners.push(fn);
 }

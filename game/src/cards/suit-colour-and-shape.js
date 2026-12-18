@@ -18,10 +18,6 @@ export function beats(attacker, defender) {
   return PREY[attacker] === defender;
 }
 
-export function preyOf(suit) {
-  return PREY[suit];
-}
-
 export function hunterOf(suit) {
   return SUIT_IDS.find((s) => PREY[s] === suit);
 }

@@ -1,89 +1,83 @@
-// Composes the live table: HUD panels, lanes, wheel, hand, flights, the claim
-// spark arc and floating score pops.
+// Live table screen: stage, plaques, lanes, rail, PLAN bar, hand, flights and pops.
 
-import { LAYOUT, LANE_CARD, HAND_CARD } from '../core/game-config.js';
-import { clearRegions, pointer } from '../core/input-controls.js';
-import { planLine } from '../rules/turn-plan-and-hint-preview.js';
-import { comboLabel } from '../rules/multi-way-card-combos.js';
+import { LAYOUT, LANE_CARD, HAND_CARD, GLOW } from '../core/game-config.js';
+import { pointer } from '../core/input-controls.js';
 import { canPlay } from '../core/duel-state.js';
+import { planLine, cardPreview, bestLaneFor, planSentence } from '../rules/live-turn-plan-preview.js';
+import { comboLabel, firingCombos } from '../rules/multi-way-card-combos.js';
 import { activeFlights, snapOffset, withPose } from '../feel/cards-slide-flip-and-snap.js';
-import { drawSparkArc } from '../feel/win-lands-with-a-flourish.js';
-import { drawTable, outlined } from '../stage/table-scene-canvas.js';
-import { drawCard, drawCardBack } from '../stage/card-face-renderer.js';
-import { drawLanes, drawWheel } from '../stage/wheel-and-lanes-view.js';
-import {
-  drawBanner, drawRivalPanel, drawRivalHand, drawRoundPanel, drawIntentPanel, drawCombosPanel, drawPlanBar, drawYouPanel,
-} from './table-hud-layout.js';
-import { drawHand, drawActions, registerLanes } from './hand-and-actions-view.js';
+import { drawClaimCord, drawFlipBurst, drawClaimBadge, drawSnapTrajectory } from '../feel/card-flip-claim-arc.js';
+import { drawTableScene } from '../stage/rooftop-atmosphere-and-table.js';
+import { outlined } from '../stage/canvas-and-paint-kit.js';
+import { drawCard } from '../stage/card-face-renderer.js';
+import { drawCardBack } from '../stage/card-back-and-badges.js';
+import { drawLanes, laneSlot } from './lane-board-view.js';
+import { drawRivalPanel, drawRivalHand, drawYouPanel, drawRoundPanel } from './rival-and-captain-panels.js';
+import { drawIntentPanel, drawWheelPanel, drawCombosPanel } from './tactical-rail-view.js';
+import { drawPlanBar, drawHand } from './plan-bar-and-hand-view.js';
+import { drawBanner, drawActions, drawScaleRibbon } from './action-dock-and-ribbon.js';
 
-function marksFor(duel, projection) {
+function marksFor(projection, preview) {
   const marks = new Map();
-  if (!projection) return marks;
-  projection.lanes.forEach((lane) => {
-    for (const c of lane.counters) {
-      if (c.side === 'you') marks.set(c.uid, { text: `BEATS +${c.amount}`, fill: '#FFD764' });
-      else marks.set(c.uid, { text: `+${c.amount}`, fill: '#FF9C7A' });
-    }
-    for (const k of lane.claims) marks.set(k.by, { text: 'CLAIM!', fill: '#FFE27A' });
-  });
+  for (const c of projection ? projection.lanes.flatMap((lane) => lane.counters) : []) {
+    marks.set(c.uid, c.side === 'you' ? { text: `BEATS +${c.amount}`, fill: GLOW } : { text: `+${c.amount}`, fill: '#FF9C7A' });
+  }
+  if (preview && preview.claim) marks.set(preview.claim.uid, { text: 'WILL FLIP!', fill: GLOW });
   return marks;
 }
 
-function activeCombos(projection) {
-  const names = new Set();
-  if (!projection) return names;
-  for (const lane of projection.lanes) {
-    if (lane.claims.length) names.add('Counter-Claim');
-    for (const c of lane.youCombos) names.add(c.name);
-  }
-  if (projection.youRun) names.add('Wind Run');
-  if (projection.sweep === 'you') names.add('Grand Sweep');
-  return names;
+function resultLine(r) {
+  const notes = r.lanes.flatMap((lane) => lane.youCombos.map(comboLabel)).slice(0, 2);
+  const claims = r.lanes.reduce((n, l) => n + l.claims.length, 0);
+  const head = r.sweep === 'you' ? 'GRAND SWEEP x2!' : 'Clash:';
+  return [`${head} deal ${r.toFoe}, take ${r.toYou}`, claims ? `${claims} CLAIMED` : '', ...notes].filter(Boolean).join(' · ');
 }
 
-function resultLine(r) {
-  const notes = [];
-  r.lanes.forEach((lane) => lane.youCombos.forEach((c) => notes.push(comboLabel(c))));
-  if (r.youRun) notes.push(comboLabel(r.youRun));
-  const claims = r.lanes.reduce((n, l) => n + l.claims.length, 0);
-  let head = r.sweep === 'you' ? 'GRAND SWEEP x2!' : 'Even clash:';
-  if (r.sweep !== 'you' && r.toFoe > r.toYou) head = 'Clash won:';
-  if (r.toYou > r.toFoe) head = 'Clash lost:';
-  const claimText = claims ? ` · ${claims} CLAIMED` : '';
-  const comboText = notes.length ? ` · ${notes.slice(0, 2).join(' · ')}` : '';
-  return `${head} deal ${r.toFoe} · take ${r.toYou}${claimText}${comboText}`;
+function previewFor(app, duel) {
+  const idx = pointer.dragging !== null ? pointer.dragging : app.selected;
+  if (duel.phase !== 'plan' || idx < 0 || !duel.you.hand[idx]) return null;
+  const over = LAYOUT.lanes.findIndex((L) => pointer.x >= L.x && pointer.x <= L.x + L.w && pointer.y >= L.y && pointer.y <= L.y + L.h);
+  let lane = over >= 0 && canPlay(duel, idx, over) ? over : bestLaneFor(duel, idx);
+  if (app.previewLane !== undefined) lane = app.previewLane;
+  return cardPreview(duel, idx, lane);
 }
 
 export function drawTableScreen(ctx, app, now) {
   const duel = app.duel;
-  clearRegions();
-  drawTable(ctx, now);
+  drawTableScene(ctx, now);
   const plan = duel.phase === 'plan' ? planLine(duel) : null;
   const projection = plan ? plan.result : duel.result;
-  let dropLane = -1;
-  if (duel.phase === 'plan' && (app.selected >= 0 || pointer.dragging !== null)) {
-    const idx = pointer.dragging !== null ? pointer.dragging : app.selected;
-    const over = LAYOUT.lanes.findIndex((L) => pointer.x >= L.x && pointer.x <= L.x + L.w && pointer.y >= L.y && pointer.y <= L.y + L.h);
-    if (over >= 0 && canPlay(duel, idx, over)) dropLane = over;
-  }
-  if (app.frozen && app.dropLane !== undefined) dropLane = app.dropLane;
+  const preview = previewFor(app, duel);
   const hidden = new Set(activeFlights(now).map(({ f }) => f.card && f.card.uid));
   drawBanner(ctx);
   drawRivalPanel(ctx, duel);
   drawRivalHand(ctx, duel);
   drawRoundPanel(ctx, duel);
   drawIntentPanel(ctx, duel);
-  registerLanes(duel);
-  drawLanes(ctx, duel, { projection, dropLane, hidden, snap: (uid) => snapOffset(uid, now), marks: marksFor(duel, projection) });
-  drawWheel(ctx, LAYOUT.wheel, app.wheelFocus || null);
-  drawCombosPanel(ctx, activeCombos(projection));
-  if (app.hint && duel.phase === 'plan') drawPlanBar(ctx, 'HINT', app.hint.text, 'hint');
-  else if (plan) drawPlanBar(ctx, 'PLAN', plan.text);
-  else drawPlanBar(ctx, 'CLASH', resultLine(duel.result));
+  drawLanes(ctx, duel, {
+    projection,
+    scores: preview ? preview.result : projection,
+    glowLane: preview ? preview.lane : -1,
+    hidden,
+    snap: (uid) => snapOffset(uid, now),
+    marks: marksFor(projection, preview),
+  });
+  drawWheelPanel(ctx, preview ? preview.card.suit : app.wheelFocus || null);
+  drawCombosPanel(ctx, firingCombos(preview ? preview.result : projection));
   drawYouPanel(ctx, duel);
   drawActions(ctx, duel, { muted: app.muted, revealing: app.revealing });
-  const handView = { selected: app.selected, hintMoves: app.hint && app.hint.moves, frozen: app.frozen, hovered: app.hovered, showTags: app.showTags };
-  drawHand(ctx, duel, handView, now);
+  const view = { selected: app.selected, hintMoves: app.hint && app.hint.moves, frozen: app.frozen, hovered: app.hovered, showTags: app.showTags };
+  const poses = drawHand(ctx, duel, view, now);
+  if (preview && app.selected >= 0 && pointer.dragging === null) {
+    const pose = poses[app.selected];
+    const n = duel.lanes[preview.lane].you.length;
+    drawSnapTrajectory(ctx, { x: pose.x + HAND_CARD.w / 2, y: pose.y - 22 }, laneSlot(preview.lane, 'you', n, Math.max(3, n + 1)), now);
+  }
+  if (preview) drawPlanBar(ctx, 'PLAN', planSentence(duel, preview));
+  else if (app.hint && plan) drawPlanBar(ctx, 'HINT', app.hint.text, 'hint');
+  else if (plan) drawPlanBar(ctx, 'PLAN', plan.text);
+  else drawPlanBar(ctx, 'CLASH', resultLine(duel.result), 'clash');
+  drawScaleRibbon(ctx);
   drawFlights(ctx, now);
   drawPops(ctx, app, now);
 }
@@ -93,38 +87,16 @@ function drawFlights(ctx, now) {
     const big = f.size === 'hand';
     const w = big ? HAND_CARD.w : LANE_CARD.w;
     const h = big ? HAND_CARD.h : LANE_CARD.h;
-    if (f.spark) {
-      const from = { x: f.spark.x + w / 2, y: f.spark.y + h / 2 };
-      drawSparkArc(ctx, from, { x: pose.x + w / 2, y: pose.y + h / 2 }, pose.p, now);
-      if (f.hold && pose.p < f.hold) drawFlipBurst(ctx, pose.x + w / 2, pose.y + h / 2, now);
-    }
+    const centre = { x: pose.x + w / 2, y: pose.y + h / 2 };
+    if (f.anchor && f.hold && pose.p < f.hold + 0.25) drawFlipBurst(ctx, centre.x, centre.y, now);
     withPose(ctx, pose, w, h, (x, y, back) => {
-      if (back) drawCardBack(ctx, x, y, w, h, f.card.suit);
-      else drawCard(ctx, { ...f.card, veiled: false }, x, y, w, h, { glow: f.spark ? '#FFD24A' : null });
+      if (back) drawCardBack(ctx, x, y, w, h, f.card && f.card.suit);
+      else if (f.card) drawCard(ctx, f.card, x, y, w, h, { glow: f.anchor ? GLOW : null });
     });
-    if (f.spark && f.labelAt) {
-      outlined(ctx, 'COUNTER-', f.labelAt.x, f.labelAt.y - 15, 24, '#FFE27A', '#5A2A00');
-      outlined(ctx, 'CLAIM!', f.labelAt.x, f.labelAt.y + 15, 28, '#FFE27A', '#5A2A00');
-    } else if (f.spark) {
-      outlined(ctx, 'COUNTER-CLAIM!', pose.x + w / 2, pose.y - 18, 22, '#FFE27A', '#5A2A00');
-    }
+    const rimY = centre.y + (h * (pose.scale ?? 1)) / 2 + 2;
+    if (f.anchor) drawClaimCord(ctx, { x: f.anchor.x + w / 2, y: f.anchor.y + 6 }, { x: centre.x + 14, y: rimY }, now);
+    if (f.badge && pose.p > 0.2) drawClaimBadge(ctx, f.badge, pose.x + w + 76, pose.y + 10);
   }
-}
-
-function drawFlipBurst(ctx, cx, cy, now) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(now * 0.001);
-  for (let i = 0; i < 14; i += 1) {
-    const a = (i / 14) * Math.PI * 2;
-    ctx.fillStyle = i % 2 ? 'rgba(255,214,90,0.75)' : 'rgba(255,248,210,0.6)';
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a - 0.09) * 30, Math.sin(a - 0.09) * 30);
-    ctx.lineTo(Math.cos(a) * 104, Math.sin(a) * 104);
-    ctx.lineTo(Math.cos(a + 0.09) * 30, Math.sin(a + 0.09) * 30);
-    ctx.fill();
-  }
-  ctx.restore();
 }
 
 function drawPops(ctx, app, now) {

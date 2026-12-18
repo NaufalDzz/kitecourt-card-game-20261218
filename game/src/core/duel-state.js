@@ -7,8 +7,9 @@ import { makeRng } from './seeded-rng.js';
 import { buildDeck, gild, instance, CATALOG } from '../cards/card-catalog.js';
 import { dealWinds } from '../cards/lane-wind-conditions.js';
 import { rivalCommit, revealAll } from '../ai/rival-counter-ai.js';
-import { intentText, suitCounts } from '../ai/rival-intent-and-reads.js';
+import { intentText, suitCounts, swingOf } from '../ai/rival-intent-and-reads.js';
 import { resolveClash } from '../rules/clash-resolution.js';
+import { rivalMods } from '../cards/coastal-rivals-roster.js';
 
 function draw(side, rng, count) {
   for (let i = 0; i < count && side.hand.length < HAND_MAX; i += 1) {
@@ -21,7 +22,7 @@ function draw(side, rng, count) {
   }
 }
 
-export function createDuel({ rival, mods, seed, mode = 'campaign', difficulty = 'normal', bonusLife = 0 }) {
+export function createDuel({ rival, mods, seed, mode = 'campaign', difficulty = 'normal', bonusLife = 0, captain = 'kestrel' }) {
   const rng = makeRng(seed);
   const deck = buildDeck(rng, [], 18, 2);
   for (const suit of mods.extraCards) {
@@ -34,7 +35,8 @@ export function createDuel({ rival, mods, seed, mode = 'campaign', difficulty = 
   const cheap = shuffled.filter((c) => c.cost <= 2).slice(0, 2);
   const yourDeck = shuffled.filter((c) => !cheap.includes(c)).concat(cheap);
   const duel = {
-    seed, rng, rival, mods, mode, difficulty,
+    seed, rng, rival, mods, mode, difficulty, captain,
+    foeMods: rivalMods(rival),
     round: 0,
     phase: 'plan',
     you: { life, maxLife: life, deck: yourDeck, hand: [], discard: [], seals: START_SEALS, drawBonus: 0 },
@@ -49,7 +51,7 @@ export function createDuel({ rival, mods, seed, mode = 'campaign', difficulty = 
     intent: '',
     result: null,
     stats: {
-      rounds: 0, dealt: 0, taken: 0, claims: 0, combos: 0, sweeps: 0, bestCombo: '', bestHit: 0,
+      rounds: 0, dealt: 0, taken: 0, claims: 0, combos: 0, sweeps: 0, bestHit: 0,
       yourSuitTotals: suitCounts([]), swing: null, lastFoe: [],
     },
   };
@@ -152,21 +154,11 @@ export function clash(duel) {
   s.taken += result.toYou;
   s.lastFoe = duel.lanes.flatMap((l) => l.foe);
   if (result.sweep === 'you') s.sweeps += 1;
-  if (result.toFoe > s.bestHit) {
-    s.bestHit = result.toFoe;
-    s.bestCombo = describeBest(result);
-  }
-  if (result.toYou - result.toFoe > (s.swing ? s.swing.diff : 2)) s.swing = { diff: result.toYou - result.toFoe, round: duel.round };
+  s.bestHit = Math.max(s.bestHit, result.toFoe);
+  if (result.toYou - result.toFoe > (s.swing ? s.swing.diff : 2)) s.swing = swingOf(duel, result);
   duel.result = result;
   duel.phase = foe.life <= 0 || you.life <= 0 ? 'over' : 'reveal';
   return result;
-}
-
-function describeBest(result) {
-  const names = result.lanes.flatMap((l) => l.youCombos.map((c) => c.name).concat(l.claims.length ? ['Counter-Claim'] : []));
-  if (result.youRun) names.push('Wind Run');
-  if (result.sweep === 'you') names.push('Grand Sweep');
-  return `${[...new Set(names)].join(' + ') || 'Clean hits'} for ${result.toFoe}`;
 }
 
 export function outcome(duel) {

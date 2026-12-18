@@ -1,6 +1,7 @@
-// Eighteen wind-field lane rules; each duel deals one fresh rule to every lane.
+// Twenty-four Rooftop Winds; each duel deals one fresh wind rule to every lane.
 
 const suitWind = (suit) => (card) => (card.suit === suit ? 1 : 0);
+const pairWind = (a, b) => (card) => (card.suit === a || card.suit === b ? 1 : 0);
 
 export const WINDS = [
   { id: 'sun-gust', name: 'Sun Gust', text: 'Sun cards +1', power: suitWind('sun') },
@@ -21,9 +22,13 @@ export const WINDS = [
   { id: 'thermals', name: 'Thermals', text: 'Odd values +1', power: (c) => (c.value % 2 === 1 ? 1 : 0) },
   { id: 'still-air', name: 'Still Air', text: 'Even values +1', power: (c) => (c.value % 2 === 0 ? 1 : 0) },
   { id: 'bell-tower', name: 'Bell Tower', text: 'Winner gains a Seal', winSeal: 1 },
+  { id: 'riptide', name: 'Riptide', text: 'Counters +1 more', counterDelta: 1 },
+  { id: 'squall', name: 'Squall', text: 'Best card each side +3', bestBonus: 3 },
+  { id: 'lantern-night', name: 'Lantern Night', text: 'Sun & Spark +1', power: pairWind('sun', 'spark') },
+  { id: 'tidepool', name: 'Tidepool', text: 'Tide & Leaf +1', power: pairWind('tide', 'leaf') },
+  { id: 'sea-fog', name: 'Sea Fog', text: 'Cards 4-6 get +1', power: (c) => (c.value >= 4 && c.value <= 6 ? 1 : 0) },
+  { id: 'kite-festival', name: 'Kite Festival', text: 'Gilded cards +2', power: (c) => (c.gilded ? 2 : 0) },
 ];
-
-export const WIND_CONDITIONS = WINDS;
 
 export function windById(id) {
   return WINDS.find((w) => w.id === id) || WINDS[0];

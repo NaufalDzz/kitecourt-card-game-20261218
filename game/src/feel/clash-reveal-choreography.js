@@ -1,12 +1,31 @@
-// Choreographs table moments: a played card slides along an arc and snaps in;
-// a clash flips veiled cards, flips & flies claimed cards with a spark arc,
-// then floats each lane's hit and the Grand Sweep flourish.
+// Card play flights, instant FLIP & CLAIM yanks and clash reveal choreography.
 
 import { LAYOUT } from '../core/game-config.js';
 import { placeCard, clash } from '../core/duel-state.js';
+import { windById } from '../cards/lane-wind-conditions.js';
+import { wouldClaim } from '../rules/counter-wheel-and-claims.js';
 import { launchFlight } from './cards-slide-flip-and-snap.js';
 import { sfx } from './table-audio-synth.js';
-import { laneSlot } from '../stage/wheel-and-lanes-view.js';
+import { laneSlot } from '../ui/lane-board-view.js';
+
+export function instantClaimFlight(duel, laneIndex, slot, now, delay = 300) {
+  const lane = duel.lanes[laneIndex];
+  const facing = lane.foe[slot];
+  const count = lane.you.length + 1;
+  facing.flipped = true;
+  launchFlight({
+    card: facing,
+    from: laneSlot(laneIndex, 'foe', slot),
+    to: laneSlot(laneIndex, 'you', count - 1, count),
+    anchor: laneSlot(laneIndex, 'you', slot, count),
+    arc: 60,
+    hold: 0.4,
+    duration: 1100,
+    delay,
+    badge: `FLIPPED! +${facing.value + (facing.gilded ? 1 : 0)} → YOU`,
+    onLand: () => sfx('bell'),
+  }, now);
+}
 
 export function playWithFlight(app, handIndex, lane) {
   const duel = app.duel;
@@ -18,8 +37,13 @@ export function playWithFlight(app, handIndex, lane) {
   }
   app.selected = -1;
   app.hint = null;
-  const to = laneSlot(lane, 'you', duel.lanes[lane].you.length - 1);
-  launchFlight({ card, from, to, duration: 340, arc: 60, onLand: () => sfx('snap') }, performance.now());
+  const slot = duel.lanes[lane].you.length - 1;
+  const now = performance.now();
+  launchFlight({ card, from, to: laneSlot(lane, 'you', slot), duration: 340, arc: 60, onLand: () => sfx('snap') }, now);
+  if (wouldClaim(card, duel.lanes[lane], slot, windById(duel.winds[lane]), duel.mods)) {
+    instantClaimFlight(duel, lane, slot, now);
+    setTimeout(() => sfx('flip'), 300);
+  }
   sfx('slide');
   return card;
 }
@@ -27,6 +51,7 @@ export function playWithFlight(app, handIndex, lane) {
 function claimFlight(duel, laneIndex, claim, k, now) {
   const youCards = duel.lanes[laneIndex].you;
   const delay = 380 + k * 320;
+  if (claim.card.flipped) return;
   claim.card.claimed = true;
   launchFlight({
     card: claim.card,
@@ -36,7 +61,8 @@ function claimFlight(duel, laneIndex, claim, k, now) {
     hold: 0.45,
     duration: 1150,
     delay,
-    spark: laneSlot(laneIndex, 'you', claim.slot, youCards.length),
+    anchor: laneSlot(laneIndex, 'you', claim.slot, youCards.length),
+    badge: `FLIPPED! +${claim.card.value + (claim.card.gilded ? 1 : 0)} → YOU`,
     onLand: () => sfx('bell'),
   }, now);
   setTimeout(() => sfx('flip'), delay);

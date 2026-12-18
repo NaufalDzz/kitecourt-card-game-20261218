@@ -4,6 +4,7 @@ let ac = null;
 let master = null;
 let noiseBuf = null;
 let muted = false;
+let queued = 0;
 const VOL = 0.35;
 
 export function unlockAudio() {
@@ -91,11 +92,7 @@ const SOUNDS = {
   },
   gong: () => {
     tone(98, 2.6, 'sine', 0.7);
-    tone(147, 2.0, 'sine', 0.3);
-    tone(237, 1.4, 'triangle', 0.12);
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-      tone(f, 1.1, 'triangle', 0.22, 0.12 + i * 0.09);
-    });
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 1.1, 'triangle', 0.22, 0.12 + i * 0.09));
   },
   lose: () => {
     [392, 330, 262, 196].forEach((f, i) => {
@@ -112,11 +109,18 @@ const SOUNDS = {
 
 export function sfx(name) {
   try {
-    if (muted || !ac || !master || ac.state !== 'running') return;
-    const fn = SOUNDS[name];
-    if (fn) fn();
+    if (muted) return;
+    if (!ac) unlockAudio();
+    if (!ac || !master || ac.state === 'closed') return;
+    if (ac.state === 'running') queued = 0;
+    else {
+      unlockAudio();
+      queued += 1;
+      if (queued > 16) return;
+    }
+    if (SOUNDS[name]) SOUNDS[name]();
   } catch (e) {
-    // audio is decoration; ignore failures
+    // ignore
   }
 }
 
@@ -129,9 +133,5 @@ export function toggleMute() {
   } catch (e) {
     // ignore
   }
-  return muted;
-}
-
-export function isMuted() {
   return muted;
 }

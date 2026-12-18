@@ -1,5 +1,4 @@
-// The hand: a weighted fan, a staggered deal from the deck, hover lift and
-// drag tilt so cards feel like they have mass.
+// Weighted hand fan, staggered deal flights, hover lift and drag tilt.
 
 import { LAYOUT, HAND_CARD } from '../core/game-config.js';
 import { ease } from './cards-slide-flip-and-snap.js';
@@ -8,7 +7,6 @@ const DECK_POS = { x: 1000, y: 690 };
 const dealtAt = new Map();
 let lastDrag = { x: 0, y: 0, tilt: 0 };
 
-// Fan positions: cards spread on a gentle arc, the centre card highest.
 export function handLayout(count, selected = -1, hovered = -1) {
   const area = LAYOUT.hand;
   const gap = Math.min(HAND_CARD.w + 6, (area.w - HAND_CARD.w) / Math.max(1, count - 1));
@@ -17,15 +15,14 @@ export function handLayout(count, selected = -1, hovered = -1) {
   const out = [];
   for (let i = 0; i < count; i += 1) {
     const off = count > 1 ? i / (count - 1) - 0.5 : 0;
-    let y = area.y + 46 + off * off * 70;
-    if (i === selected) y -= 34;
-    else if (i === hovered) y -= 20;
+    let y = area.y + 26 + off * off * 40;
+    if (i === selected) y -= 14;
+    else if (i === hovered) y -= 10;
     out.push({ x: left + i * gap, y, rot: off * 0.22 });
   }
   return out;
 }
 
-// Mark freshly drawn cards so they fly in one after another.
 export function markDealt(cards, now, stagger = 90) {
   cards.forEach((card, i) => dealtAt.set(card.uid, now + i * stagger));
 }
@@ -34,7 +31,6 @@ export function resetDeal() {
   dealtAt.clear();
 }
 
-// Where a card sits right now: in flight from the deck, or resting in the fan.
 export function dealPose(card, target, now) {
   const start = dealtAt.get(card.uid);
   if (start === undefined) return target;
@@ -54,7 +50,6 @@ export function dealPose(card, target, now) {
   };
 }
 
-// A dragged card follows the pointer and tilts with its horizontal speed.
 export function dragPose(pointer) {
   const dx = pointer.x - lastDrag.x;
   lastDrag.tilt = lastDrag.tilt * 0.8 + Math.max(-0.35, Math.min(0.35, dx * 0.02)) * 0.2;

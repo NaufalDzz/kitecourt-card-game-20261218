@@ -4,7 +4,7 @@
 import { cardPower } from '../cards/card-catalog.js';
 import { windById, windPower } from '../cards/lane-wind-conditions.js';
 import { resolveCounters } from './counter-wheel-and-claims.js';
-import { laneCombos, findWindRun, isGrandSweep } from './multi-way-card-combos.js';
+import { laneCombos, findWindRun, isGrandSweep, applyCrosswindFork } from './multi-way-card-combos.js';
 
 function sidePowers(cards, enemy, wind, mods, tailwind) {
   const rows = cards.map((card) => {
@@ -50,11 +50,12 @@ export function resolveClash(duel) {
   const mods = duel.mods;
   const lanes = duel.lanes.map((lane, i) => {
     const wind = windById(duel.winds[i]);
-    const { counters, claims, claimedUids } = resolveCounters(lane, wind, mods);
+    const foeMods = duel.foeMods || null;
+    const { counters, claims, claimedUids } = resolveCounters(lane, wind, mods, foeMods);
     const youCards = lane.you.concat(claims.map((c) => c.card));
     const foeCards = lane.foe.filter((c) => !claimedUids.has(c.uid));
     const youRows = sidePowers(youCards, foeCards, wind, mods, tailwindCount(duel.lanes, 'you', i));
-    const foeRows = sidePowers(foeCards, youCards, wind, null, tailwindCount(duel.lanes, 'foe', i));
+    const foeRows = sidePowers(foeCards, youCards, wind, foeMods, tailwindCount(duel.lanes, 'foe', i));
     snip(youRows, foeCards);
     snip(foeRows, youCards);
     for (const c of counters) {
@@ -63,7 +64,7 @@ export function resolveClash(duel) {
       if (row) row.power += c.amount;
     }
     const youCombos = youCards.length ? laneCombos(youCards, wind, mods) : [];
-    const foeCombos = foeCards.length ? laneCombos(foeCards, wind, null) : [];
+    const foeCombos = foeCards.length ? laneCombos(foeCards, wind, foeMods) : [];
     const sum = (rows, combos) => rows.reduce((n, r) => n + r.power, 0) + combos.reduce((n, c) => n + c.bonus, 0);
     return {
       wind, counters, claims, youCards, foeCards, youRows, foeRows, youCombos, foeCombos,
@@ -79,6 +80,7 @@ export function resolveClash(duel) {
     top[key] += run.bonus;
     top[key === 'youPower' ? 'youRunHere' : 'foeRunHere'] = true;
   }
+  applyCrosswindFork(lanes);
   return finishLanes(duel, lanes, youRun, foeRun);
 }
 
@@ -99,6 +101,7 @@ function finishLanes(duel, lanes, youRun, foeRun) {
     let dmg = winner ? Math.min(5, Math.max(1, Math.ceil(diff / 2))) : 0;
     dmg = Math.round(dmg * (lane.wind.damageMult || 1));
     if (winner === 'you') dmg += Math.max(0, ...lane.youCards.map((c) => mods.winDamage[c.suit]));
+    if (winner === 'foe' && duel.foeMods) dmg += Math.max(0, ...lane.foeCards.map((c) => duel.foeMods.winDamage[c.suit]));
     const loserCards = winner === 'you' ? lane.foeCards : lane.youCards;
     if (winner && loserCards.some((c) => c.ability === 'guard')) dmg = Math.max(0, dmg - 3);
     lane.damage = dmg;

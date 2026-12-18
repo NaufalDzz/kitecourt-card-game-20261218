@@ -4,16 +4,16 @@
 [![Rank](https://make.fun/badge/best-card-game-20261218-0000/NaufalDzz/kitecourt-card-game-20261218/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
 [![Reward](https://make.fun/badge/best-card-game-20261218-0000/NaufalDzz/kitecourt-card-game-20261218/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
 
-An original sunlit rooftop tabletop card duel built for MakeFun's **Make the best card game** bounty (`best-card-game-20261218-0000`).
+An original golden-hour coastal rooftop card duel built for MakeFun's **Make the best card game** bounty (`best-card-game-20261218-0000`).
 
-## Core Rule — Beat a Rival's Suit on the Wheel to Flip & Claim Their Card
+## Core Rule — Beat a Rival's Suit on the Wheel to Flip & Claim Their Kite
 
-Every duel unfolds across **3 sunlit rooftop wind-lanes** between your hand and a named Rival Kite-Master's hand. Four suits — **Sun** (Gold Sunburst), **Tide** (Blue Droplet), **Spark** (Red Triangle), and **Leaf** (Green Diamond) — form a color-and-shape Counter Wheel (`Sun > Tide > Spark > Leaf > Sun`).
+Every duel unfolds across **3 golden-hour rooftop wind-lanes** between your hand and a named Rival Kite-Master's hand. Four suits — **Sun** (Gold Sunburst), **Tide** (Blue Droplet), **Spark** (Red Triangle), and **Leaf** (Green Diamond) — form a color-and-shape Counter Wheel (`Sun > Tide > Spark > Leaf > Sun`).
 
-- **Counter-Claim:** Beat the rival card facing you on the wheel (`+2` power) to physically **flip and claim it onto your side** for that clash!
-- **Multi-Way Combos:** Stack **Counter-Claim** (`+2` & steal), **Squadron Flush** (`2+` same suit, `+3`), **Wind Run** (`3` sequential values, `+4`), **Twin Echo** (`2` equal values, `+3` & draw 1), and **Grand Sweep** (win all 3 lanes for `×2` flourish damage!).
-- **Readable & Adaptive Rivals:** Every rival telegraphs their commitment, hides select veiled cards with suit seals you can **Peek** with earned Seals, and visibly adapts to the suit you favored last round.
-- **Deep Campaign & Replayability:** **144 distinct illustrated cards** (`288` with Gilded forms), **12 named Rivals** across a **3-Act Coastal Championship**, **36 Campaign Boons** (`Pick 1 of 3` on victory), **18 Wind-Field Lane Conditions**, **Quick Duel**, **Daily Seed**, live **Hint / Plan Preview**, **Undo**, full **Codex**, and synthesized Web Audio.
+- **Flip & Claim:** Beat the rival card facing you on the wheel (`+2` power) and match or pass its value to physically **yank, flip, and claim it across the ridge onto your side** for that clash!
+- **Live Turn Plan & Multi-Way Combos:** Preview exact lane damage and steals in the live **PLAN** bar before committing. Stack **6 named combos**: **Counter-Claim** (`+2` & steal), **Squadron Flush** (`2+` same suit, `+3`), **Twin Echo** (`2` equal values, `+3` & draw 1), **Wind Run** (`3` sequential values, `+4`), **Crosswind Fork** (win two adjacent lanes, `+3` each), and **Grand Sweep** (win all 3 lanes for `×2` flourish damage!).
+- **Readable & Adaptive Rivals:** Every rival telegraphs their commitment, hides veiled cards with suit seals you can **Peek** with earned Seals, and visibly adapts to the suit you favored last round.
+- **Deep Campaign & Replayability:** **288 distinct illustrated cards** (`576` with Gilded forms across 16 painterly kite motifs), **3 playable Sky Captains** (`Kestrel`, `Saffron`, `Bram`), **18 named Adaptive Rivals** across a **3-Act Coastal Championship**, **48 Campaign Boons** (`Pick 1 of 3` on victory), **24 Rooftop Wind Conditions**, **Quick Duel**, **Daily Seed**, live **Hint / Plan Preview**, **Undo**, full **Codex (288)**, and synthesized Web Audio.
 
 ## Controls
 

@@ -1,4 +1,5 @@
-// Table-wide constants: canvas size, duel numbers, lane names and the layout grid.
+// Table-wide constants: canvas size, duel numbers, lane names, the layout grid
+// and the golden-hour walnut, brass and silk-baize palette.
 
 export const W = 1280;
 export const H = 800;
@@ -17,6 +18,7 @@ export const COUNTER_BONUS = 2;
 export const FLUSH_BONUS = 3;
 export const RUN_BONUS = 4;
 export const ECHO_BONUS = 3;
+export const FORK_BONUS = 3;
 
 // Wind (the spend budget) grows each round, capped at 8.
 export function windForRound(round) {
@@ -24,37 +26,40 @@ export function windForRound(round) {
 }
 
 export const LAYOUT = {
-  banner: { x: 300, y: 6, w: 680, h: 34 },
-  rivalPanel: { x: 12, y: 8, w: 276, h: 118 },
-  rivalHand: { x: 330, y: 44, w: 480, h: 96 },
-  roundPanel: { x: 960, y: 8, w: 308, h: 74 },
-  intentPanel: { x: 960, y: 88, w: 308, h: 128 },
+  banner: { x: 292, y: 8, w: 664, h: 38 },
+  rivalPanel: { x: 12, y: 8, w: 270, h: 108 },
+  rivalHand: { x: 470, y: 52, w: 340, h: 64 },
+  roundPanel: { x: 968, y: 8, w: 300, h: 66 },
+  intentPanel: { x: 968, y: 80, w: 300, h: 112 },
+  table: { x: 12, y: 122, w: 944, h: 424 },
   lanes: [
-    { x: 14, y: 146, w: 304, h: 346 },
-    { x: 328, y: 146, w: 304, h: 346 },
-    { x: 642, y: 146, w: 304, h: 346 },
+    { x: 24, y: 132, w: 300, h: 360 },
+    { x: 334, y: 132, w: 300, h: 360 },
+    { x: 644, y: 132, w: 300, h: 360 },
   ],
-  wheel: { x: 960, y: 222, w: 308, h: 186 },
-  combos: { x: 960, y: 414, w: 308, h: 140 },
-  planBar: { x: 14, y: 500, w: 932, h: 40 },
-  youPanel: { x: 12, y: 552, w: 240, h: 238 },
-  hand: { x: 262, y: 548, w: 680, h: 252 },
-  actions: { x: 960, y: 562, w: 308, h: 228 },
+  wheel: { x: 968, y: 198, w: 300, h: 168 },
+  combos: { x: 968, y: 372, w: 300, h: 176 },
+  planBar: { x: 24, y: 500, w: 920, h: 38 },
+  youPanel: { x: 12, y: 554, w: 236, h: 212 },
+  hand: { x: 258, y: 552, w: 698, h: 218 },
+  actions: { x: 968, y: 554, w: 300, h: 212 },
+  ribbon: { x: 12, y: 772, w: 1256, h: 24 },
 };
 
 export const HAND_CARD = { w: 126, h: 176 };
-export const LANE_CARD = { w: 86, h: 120 };
+export const LANE_CARD = { w: 84, h: 118 };
 
-export const INK = '#2B1D14';
-export const IVORY = '#FFF9EC';
-export const BRASS = '#C9922E';
-export const BRASS_LIGHT = '#F2D27A';
-export const PLUM = '#4B2349';
-export const WALNUT = '#5A3720';
-export const BAIZE = '#1F8A78';
+export const INK = '#24160D';
+export const IVORY = '#FFF6E2';
+export const CREAM = '#F6E7C4';
+export const BRASS_LIGHT = '#F6D98A';
+export const BRASS_DEEP = '#7A5114';
+export const BAIZE = '#0F6B62';
+export const BAIZE_DEEP = '#073B38';
+export const GLOW = '#FFE07A';
 
 export const FONT = '"Trebuchet MS", "Segoe UI", Verdana, sans-serif';
-export const DISPLAY_FONT = 'Georgia, "Times New Roman", serif';
+export const DISPLAY_FONT = 'Georgia, "Palatino Linotype", "Times New Roman", serif';
 
 export function font(size, weight = 'bold', family = FONT) {
   return `${weight} ${size}px ${family}`;
